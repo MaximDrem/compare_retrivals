@@ -1,0 +1,10 @@
+{
+  "clean_documents": 65,
+  "preflight_identical_clean_documents": 63,
+  "ocr_changed_clean_documents": [
+    "Регламент_QR.md",
+    "Стандарт Новые национальные проекты на период 2025-2030 годов (утв. от 05.06.2024 № ММ-П6-16823).md"
+  ],
+  "standard_clean_equals_preflight": false,
+  "note": "Отличие QR связано с OCR; остальные документы не изменились."
+}

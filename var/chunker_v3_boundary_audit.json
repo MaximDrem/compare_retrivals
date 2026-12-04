@@ -1,0 +1,12 @@
+{
+  "chunks": 5359,
+  "midword_starts": 0,
+  "bad_sentence_starts": 0,
+  "bad_sentence_ends": 0,
+  "not_literal_due_table_header": 563,
+  "table_rows_not_fully_contained": 0,
+  "midword_examples": [],
+  "bad_start_examples": [],
+  "bad_end_examples": [],
+  "broken_row_examples": []
+}
