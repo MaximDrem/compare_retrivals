@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "analyzer": "org.apache.lucene.analysis.ru.RussianAnalyzer",
+  "chunk_count": 5359,
+  "corpus_sha256": "c51f31fcf0b97dc1b0f33fad885c21a96a72ce5ee272e9feb7bcbfd2f8b32712"
+}
