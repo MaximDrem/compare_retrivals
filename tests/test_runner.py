@@ -111,3 +111,29 @@ def test_limit_is_applied_to_unique_answerable_groups(benchmark_config) -> None:
     benchmark = load_benchmark(benchmark_config, limit=1)
     assert len(benchmark.groups) == 1
     assert benchmark.groups[0].question_ids == ("q1", "q2")
+
+
+def test_bm25_rm3_is_registered_and_records_fixed_configuration(
+    benchmark_config, tmp_path: Path
+) -> None:
+    retriever = FakeRetriever({"Одинаковый вопрос": ["a"], "Второй вопрос": ["c"]})
+    destination = run_evaluation(
+        benchmark_config,
+        system_names=["BM25+RM3"],
+        run_dir=tmp_path / "rm3",
+        system_registry={"BM25+RM3": retriever},
+        reranker=ReverseReranker(),
+    )
+
+    metrics = json.loads((destination / "metrics.json").read_text(encoding="utf-8"))
+    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
+    assert list(metrics["systems"]) == ["BM25+RM3"]
+    assert metrics["systems"]["BM25+RM3"]["technical_failures"] == 0
+    assert manifest["systems"] == ["BM25+RM3"]
+    assert manifest["retrieval"]["rm3"] == {
+        "implementation": "pyserini-python",
+        "fb_docs": 10,
+        "fb_terms": 10,
+        "original_query_weight": 0.5,
+        "filter_terms": False,
+    }

@@ -26,12 +26,18 @@ from retrieval_eval.io import (
     write_jsonl,
 )
 from retrieval_eval.metrics import macro_metrics, score_ranking
+from retrieval_eval.mugi import mugi_prompt_sha256
+from retrieval_eval.query2doc import (
+    QUERY2DOC_FEW_SHOT_EXAMPLES,
+    QUERY2DOC_FEW_SHOT_SOURCE,
+    query2doc_prompt_sha256,
+)
 from retrieval_eval.reranker import JinaReranker
 from retrieval_eval.systems import build_systems
 from retrieval_eval.types import Benchmark, QueryGroup, Reranker, Retriever
 
 
-SYSTEM_NAMES = ("BM25", "Dense-Jina", "B1W")
+SYSTEM_NAMES = ("BM25", "BM25+RM3", "Query2doc", "MuGI", "Dense-Jina", "B1W")
 METRIC_NAMES = ("Final_Recall@60", "Recall@10", "nDCG@10", "Hit@10")
 
 
@@ -230,6 +236,7 @@ def _package_versions() -> dict[str, str | None]:
         "torch",
         "pydantic",
         "PyYAML",
+        "requests",
     ):
         try:
             versions[name] = importlib.metadata.version(name)
@@ -399,6 +406,16 @@ def run_evaluation(
                 "revision": config.dense_revision,
                 "device": config.dense_device,
             },
+            "query2doc": {
+                "name": config.query2doc_model,
+                "endpoint": config.query2doc_endpoint,
+                "timeout_seconds": config.query2doc_timeout_seconds,
+            },
+            "mugi": {
+                "name": config.mugi_model,
+                "endpoint": config.mugi_endpoint,
+                "timeout_seconds": config.mugi_timeout_seconds,
+            },
             "reranker": {
                 "name": config.reranker_model,
                 "revision": config.reranker_revision,
@@ -412,6 +429,53 @@ def run_evaluation(
             "final_k": 60,
             "rrf_k": config.rrf_k,
             "bm25": {"k1": config.bm25_k1, "b": config.bm25_b},
+            "rm3": {
+                "implementation": "pyserini-python",
+                "fb_docs": config.rm3_fb_docs,
+                "fb_terms": config.rm3_fb_terms,
+                "original_query_weight": config.rm3_original_query_weight,
+                "filter_terms": config.rm3_filter_terms,
+            },
+            "query2doc": {
+                "paper": "https://aclanthology.org/2023.emnlp-main.585/",
+                "few_shot_source": QUERY2DOC_FEW_SHOT_SOURCE,
+                "few_shot_count": len(QUERY2DOC_FEW_SHOT_EXAMPLES),
+                "prompt_sha256": query2doc_prompt_sha256(),
+                "num_pseudo_documents": config.query2doc_num_pseudo_documents,
+                "query_repetitions": config.query2doc_query_repetitions,
+                "generation": {
+                    "max_tokens": config.query2doc_max_tokens,
+                    "temperature": config.query2doc_temperature,
+                    "top_p": config.query2doc_top_p,
+                    "top_k": config.query2doc_top_k,
+                    "presence_penalty": config.query2doc_presence_penalty,
+                    "dry_multiplier": config.query2doc_dry_multiplier,
+                    "dry_base": config.query2doc_dry_base,
+                    "dry_allowed_length": config.query2doc_dry_allowed_length,
+                    "seed": config.query2doc_seed,
+                    "enable_thinking": config.query2doc_enable_thinking,
+                    "reasoning_format": config.query2doc_reasoning_format,
+                },
+            },
+            "mugi": {
+                "paper": "https://aclanthology.org/2024.findings-emnlp.103/",
+                "prompt_sha256": mugi_prompt_sha256(),
+                "prompt_adaptation": "russian-npa-no-assistant-prefix",
+                "num_pseudo_references": config.mugi_num_pseudo_references,
+                "integration": "adaptive-query-repetition-concatenation",
+                "repetition_beta": config.mugi_repetition_beta,
+                "generation": {
+                    "n_per_request": 1,
+                    "seed_strategy": "seed + reference_index",
+                    "max_tokens": config.mugi_max_tokens,
+                    "temperature": config.mugi_temperature,
+                    "top_p": config.mugi_top_p,
+                    "top_k": config.mugi_top_k,
+                    "presence_penalty": config.mugi_presence_penalty,
+                    "seed": config.mugi_seed,
+                    "enable_thinking": config.mugi_enable_thinking,
+                },
+            },
             "analyzer": "org.apache.lucene.analysis.ru.RussianAnalyzer",
         },
         "benchmark_hashes": benchmark.hashes,

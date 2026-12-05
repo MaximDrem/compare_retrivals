@@ -13,6 +13,16 @@ import numpy as np
 from common.chunk_store import ChunkDatabase
 from retrieval_eval.config import EvalConfig
 from retrieval_eval.io import corpus_sha256, write_json
+from retrieval_eval.mugi import (
+    LlamaCppMuGIGenerator,
+    MuGISettings,
+    integrate_query,
+)
+from retrieval_eval.query2doc import (
+    LlamaCppQuery2docGenerator,
+    Query2docSettings,
+    expand_query,
+)
 
 
 @dataclass(frozen=True)
@@ -20,6 +30,14 @@ class BM25Settings:
     lucene_index_path: Path
     bm25_k1: float
     bm25_b: float
+
+
+@dataclass(frozen=True)
+class RM3Settings(BM25Settings):
+    fb_docs: int
+    fb_terms: int
+    original_query_weight: float
+    filter_terms: bool
 
 
 @dataclass(frozen=True)
@@ -103,7 +121,11 @@ class BM25Retriever:
             raise ValueError("Lucene index size does not match the chunk store")
         searcher.set_analyzer(get_lucene_analyzer(language="ru"))
         searcher.set_bm25(self.config.bm25_k1, self.config.bm25_b)
+        self._configure_searcher(searcher)
         self.searcher = searcher
+
+    def _configure_searcher(self, searcher) -> None:
+        pass
 
     def initialize(self) -> None:
         self._initialize()
@@ -113,6 +135,9 @@ class BM25Retriever:
             raise ValueError("top_k must be positive")
         self._initialize()
         hits = self.searcher.search(query, k=top_k)
+        return self._rank_hits(hits, top_k)
+
+    def _rank_hits(self, hits, top_k: int) -> list[str]:
         ordered = []
         seen = set()
         for hit in hits:
@@ -127,6 +152,116 @@ class BM25Retriever:
                 ordered.append((chunk_id, score))
         ordered.sort(key=lambda item: (-item[1], self.positions[item[0]]))
         return [chunk_id for chunk_id, _ in ordered[:top_k]]
+
+
+class BM25RM3Retriever(BM25Retriever):
+    def _configure_searcher(self, searcher) -> None:
+        from pyserini.analysis import Analyzer, get_lucene_analyzer
+        from pyserini.search.lucene.rerank.rm3_reranker import RM3Reranker
+
+        self.analyzer = Analyzer(get_lucene_analyzer(language="ru"))
+        self.rm3 = RM3Reranker(
+            fb_docs=self.config.fb_docs,
+            fb_terms=self.config.fb_terms,
+            original_query_weight=self.config.original_query_weight,
+        )
+        self.rm3.analyzer = self.analyzer
+
+    def _document_vector(self, chunk_id: str) -> dict[str, int]:
+        chunk = self.store.get_by_id(chunk_id)
+        if chunk is None:
+            raise ValueError(f"Lucene returned unknown chunk ID: {chunk_id}")
+        vector = self.analyzer.compute_document_vector(chunk.text)
+        filtered = {}
+        for term, frequency in vector.items():
+            if self.config.filter_terms and not term.isalnum():
+                continue
+            document_frequency, _ = self.searcher.index_reader.get_term_counts(
+                term, analyzer=None
+            )
+            if (
+                2 <= len(term) <= 20
+                and document_frequency / self.searcher.num_docs <= 0.1
+            ):
+                filtered[term] = frequency
+        return filtered
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        limit = min(top_k, 60)
+        feedback_hits = self.searcher.search(query, k=self.config.fb_docs)
+        document_scores = [float(hit.score) for hit in feedback_hits]
+        if any(not math.isfinite(score) for score in document_scores):
+            raise ValueError("Lucene returned non-finite BM25 feedback score")
+        expanded_query = self.rm3(
+            query=query,
+            rel_vectors=[
+                self._document_vector(str(hit.docid)) for hit in feedback_hits
+            ],
+            document_scores=document_scores,
+        )
+        hits = self.searcher.search(expanded_query, k=limit)
+        return self._rank_hits(hits, limit)
+
+
+class Query2docRetriever(BM25Retriever):
+    def __init__(
+        self,
+        config: BM25Settings,
+        query2doc_config: Query2docSettings,
+        store: ChunkDatabase,
+        generator=None,
+    ):
+        super().__init__(config, store)
+        self.query2doc_config = query2doc_config
+        self.generator = generator or LlamaCppQuery2docGenerator(query2doc_config)
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        pseudo_documents = self.generator.generate(query)
+        if len(pseudo_documents) != self.query2doc_config.num_pseudo_documents:
+            raise ValueError("Query2doc generator returned an unexpected document count")
+        expanded_query = expand_query(
+            query,
+            pseudo_documents,
+            self.query2doc_config.query_repetitions,
+        )
+        limit = min(top_k, 60)
+        hits = self.searcher.search(expanded_query, k=limit)
+        return self._rank_hits(hits, limit)
+
+
+class MuGIRetriever(BM25Retriever):
+    def __init__(
+        self,
+        config: BM25Settings,
+        mugi_config: MuGISettings,
+        store: ChunkDatabase,
+        generator=None,
+    ):
+        super().__init__(config, store)
+        self.mugi_config = mugi_config
+        self.generator = generator or LlamaCppMuGIGenerator(mugi_config)
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        pseudo_references = self.generator.generate(query)
+        if len(pseudo_references) != self.mugi_config.num_pseudo_references:
+            raise ValueError("MuGI generator returned an unexpected reference count")
+        expanded_query = integrate_query(
+            query,
+            pseudo_references,
+            self.mugi_config.repetition_beta,
+        )
+        limit = min(top_k, 60)
+        hits = self.searcher.search(expanded_query, k=limit)
+        return self._rank_hits(hits, limit)
 
 
 class DenseJinaRetriever:
@@ -236,6 +371,58 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
     bm25 = BM25Retriever(
         BM25Settings(config.lucene_index_path, config.bm25_k1, config.bm25_b), store
     )
+    bm25_rm3 = BM25RM3Retriever(
+        RM3Settings(
+            config.lucene_index_path,
+            config.bm25_k1,
+            config.bm25_b,
+            config.rm3_fb_docs,
+            config.rm3_fb_terms,
+            config.rm3_original_query_weight,
+            config.rm3_filter_terms,
+        ),
+        store,
+    )
+    query2doc = Query2docRetriever(
+        bm25.config,
+        Query2docSettings(
+            endpoint=config.query2doc_endpoint,
+            model=config.query2doc_model,
+            timeout_seconds=config.query2doc_timeout_seconds,
+            num_pseudo_documents=config.query2doc_num_pseudo_documents,
+            query_repetitions=config.query2doc_query_repetitions,
+            max_tokens=config.query2doc_max_tokens,
+            temperature=config.query2doc_temperature,
+            top_p=config.query2doc_top_p,
+            top_k=config.query2doc_top_k,
+            presence_penalty=config.query2doc_presence_penalty,
+            dry_multiplier=config.query2doc_dry_multiplier,
+            dry_base=config.query2doc_dry_base,
+            dry_allowed_length=config.query2doc_dry_allowed_length,
+            seed=config.query2doc_seed,
+            enable_thinking=config.query2doc_enable_thinking,
+            reasoning_format=config.query2doc_reasoning_format,
+        ),
+        store,
+    )
+    mugi = MuGIRetriever(
+        bm25.config,
+        MuGISettings(
+            endpoint=config.mugi_endpoint,
+            model=config.mugi_model,
+            timeout_seconds=config.mugi_timeout_seconds,
+            num_pseudo_references=config.mugi_num_pseudo_references,
+            repetition_beta=config.mugi_repetition_beta,
+            max_tokens=config.mugi_max_tokens,
+            temperature=config.mugi_temperature,
+            top_p=config.mugi_top_p,
+            top_k=config.mugi_top_k,
+            presence_penalty=config.mugi_presence_penalty,
+            seed=config.mugi_seed,
+            enable_thinking=config.mugi_enable_thinking,
+        ),
+        store,
+    )
     dense = DenseJinaRetriever(
         DenseSettings(
             config.faiss_index_path,
@@ -249,6 +436,9 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
     )
     return {
         "BM25": bm25,
+        "BM25+RM3": bm25_rm3,
+        "Query2doc": query2doc,
+        "MuGI": mugi,
         "Dense-Jina": dense,
         "B1W": B1WRetriever(bm25, dense, config.rrf_k),
     }

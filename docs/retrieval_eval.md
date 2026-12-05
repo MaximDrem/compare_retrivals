@@ -2,11 +2,11 @@
 
 ## Запуск
 
-Требуются Python 3.12, JDK 21 и зависимости из `requirements.txt`. JDK нужен Pyserini/Anserini; одной установки Python-пакетов для Lucene недостаточно. Reference config использует CUDA для Dense-Jina и reranker; на CPU-only машине оба `*_device` нужно явно сменить на `cpu`.
+Требуются Python 3.12, JDK 21 и зависимости из `requirements.txt`. JDK нужен Pyserini/Anserini; одной установки Python-пакетов для Lucene недостаточно. JDK 21 хранится локально в `jdk21/`; перед CLI-запуском используйте `JAVA_HOME="$PWD/jdk21"` и `PATH="$PWD/jdk21/bin:$PATH"`. Reference config использует CUDA для Dense-Jina и reranker; на CPU-only машине оба `*_device` нужно явно сменить на `cpu`.
 
 ```bash
 python -m pip install -r requirements.txt
-PYTHONPATH=src python -m retrieval_eval.run --config configs/retrieval_eval.yaml --systems BM25,Dense-Jina,B1W --limit 32
+PYTHONPATH=src python -m retrieval_eval.run --config configs/retrieval_eval.yaml --systems BM25,BM25+RM3,Query2doc,MuGI,Dense-Jina,B1W --limit 32
 ```
 
 `--limit` ограничивает число unique-query answerable groups, а не число исходных строк benchmark. Без `--limit` обрабатываются все группы. Необязательный `--run-id NAME` задаёт имя нового каталога в `output_dir`; существующий каталог не перезаписывается.
@@ -16,6 +16,9 @@ PYTHONPATH=src python -m retrieval_eval.run --config configs/retrieval_eval.yaml
 ## Reference systems
 
 - `BM25`: Pyserini/Lucene, BM25 `k1=0.9`, `b=0.4`, один общий Lucene index и `org.apache.lucene.analysis.ru.RussianAnalyzer` при индексации и поиске. Если `lucene_index_path` отсутствует, runner создаёт новый индекс из текущего chunk store одним потоком. Существующие `bm25_index.pkl`, FAISS, chunks и benchmark не изменяются. Sidecar `retrieval_eval.json` связывает Lucene index с corpus hash.
+- `BM25+RM3`: независимый searcher над тем же `lucene_index_path`, тем же `RussianAnalyzer` и теми же BM25 `k1=0.9`, `b=0.4`. Первый BM25 search возвращает до 10 feedback documents; Pyserini `RM3Reranker` строит expanded Lucene query с 10 feedback terms и `original_query_weight=0.5`, затем второй search возвращает до 60 IDs. `filter_terms=false`; параметры зафиксированы в config и не подбираются по smoke. Document vectors для feedback вычисляются тем же RussianAnalyzer из уже связанных с индексом chunk texts, поскольку существующий индекс не содержит term vectors. Индекс, chunks и dataset при retrieval не изменяются.
+- `Query2doc`: локальная `Qwen3.6-35B` (served ID `qwen36-35b`, GGUF `IQ4_XS - 4.25 bpw`, 35.5B parameters) через llama.cpp OpenAI-compatible endpoint `http://127.0.0.1:8070/v1/chat/completions`. По Wang et al. (2023) генерируется один pseudo-document с четырьмя фиксированными few-shot примерами из Table 11 статьи, происходящими из MS-MARCO train; benchmark questions, coverage и qrels в prompt не попадают. Доменная адаптация просит связный фрагмент нормативного документа на русском языке, сохраняет названия, номера, даты, термины и исходные сокращения, запрещает выдумывать расшифровки, но разрешает полную форму при однозначном смысле. System prompt, instruction и полные few-shot passages заданы в `src/retrieval_eval/query2doc.py`, их SHA-256 записывается в manifest. Generation parameters: `n=1`, `max_tokens=2048`, `temperature=0.7`, `top_p=0.8`, `top_k=20`, `presence_penalty=1.5`, `dry_multiplier=0`, `dry_base=1.75`, `dry_allowed_length=2`, `seed=0`, `enable_thinking=false`, `timeout=120`. Все sampler parameters явно передаются в каждом запросе и не зависят от llama.cpp defaults. llama.cpp использует `--reasoning-format deepseek`; клиент читает только `message.content`, а отдельное `reasoning_content` в retrieval не попадает. Только `finish_reason=length` является failed case из-за truncated generation; языковое содержимое не фильтруется, retry и fallback отсутствуют. Для BM25 исходный query повторяется пять раз и объединяется с pseudo-document; search выполняется над общим Lucene index с общими analyzer/BM25 parameters и возвращает не более 60 ranked IDs.
+- `MuGI`: sparse-вариант Zhang et al. (2024), разделы 3.2.1 и 4.1, с задокументированной русской доменной адаптацией. Локальная `Qwen3.6-35B` (тот же served ID `qwen36-35b`, GGUF `IQ4_XS - 4.25 bpw`) через тот же llama.cpp endpoint создаёт пять pseudo-references. Zero-shot system/user prompt в `src/retrieval_eval/mugi.py` требует связный фрагмент нормативного документа только на русском языке, задаёт домен НПА и национальных проектов, сохраняет термины и сокращения запроса и запрещает выдумывать названия, номера, даты, полномочия и расшифровки. Assistant prefix из исходного кода убран, поскольку llama.cpp повторял его в каждом ответе. SHA-256 prompt и идентификатор `russian-npa-no-assistant-prefix` записываются в manifest. Generation parameters: пять последовательных запросов с `n=1`, seed `0…4` (`seed + reference_index`), `max_tokens=2048` (верхний лимит для исключения обрезков, а не целевая длина), `temperature=0.7`, `top_p=0.8`, `top_k=20`, `presence_penalty=1.5`, `enable_thinking=false`, `timeout=120` на запрос. Все references объединяются пробелами; исходный query повторяется `floor((floor(len(refs) / len(query))) / 4)` раз, как в equations (3)–(4) и реализации авторов. BM25 search выполняется над общим Lucene index с общими analyzer/BM25 parameters и возвращает не более 60 ranked IDs; отдельный scorer не используется.
 - `Dense-Jina`: существующий FAISS в порядке `chunks.pkl`, `jinaai/jina-embeddings-v5-text-small`, prompt `query`, task `retrieval`, normalized embeddings и inner product. Зафиксированный `dense_revision` соответствует cached source model существующего индекса; его нельзя менять без отдельного восстановления совместимого FAISS. Runner также проверяет metric, размерность, число векторов и optional revision/corpus fields, если они присутствуют в metadata.
 - `B1W`: независимые BM25 и Dense-Jina rankings, затем Reciprocal Rank Fusion. Для 1-based rank вклад равен `1 / (rrf_k + rank)`, по умолчанию `rrf_k=60`. Равные RRF scores упорядочиваются по chunk ID. Возвращаются не более 60 IDs.
 
@@ -73,6 +76,8 @@ class CustomRetriever:
 
 ```bash
 PYTHONPATH=src python -m compileall -q src
+PYTHONPATH=src python -m pytest -q tests/test_mugi.py
 PYTHONPATH=src python -m pytest -q
 PYTHONPATH=src python -m retrieval_eval.run --help
+PYTHONPATH=src python -m retrieval_eval.run --config configs/retrieval_eval.yaml --systems MuGI --limit 1 --run-id mugi_smoke
 ```

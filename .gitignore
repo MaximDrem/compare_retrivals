@@ -1,6 +1,7 @@
 .env
 PLAN.md
 venv/
+jdk21/
 var/archive/
 var/logs/
 var/logs_benchmark/
@@ -11,4 +12,3 @@ __pycache__/
 Дременков_МП_*
 AGENTS.md
 *.ipynb
-

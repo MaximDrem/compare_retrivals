@@ -21,5 +21,10 @@ def test_b1w_shares_reference_retrievers(benchmark_config) -> None:
     systems = build_systems(benchmark_config, store)
     assert systems["B1W"].bm25 is systems["BM25"]
     assert systems["B1W"].dense is systems["Dense-Jina"]
+    assert systems["BM25+RM3"] is not systems["BM25"]
+    assert systems["BM25+RM3"].config.lucene_index_path == systems["BM25"].config.lucene_index_path
+    assert systems["BM25+RM3"].config.bm25_k1 == systems["BM25"].config.bm25_k1
+    assert systems["BM25+RM3"].config.bm25_b == systems["BM25"].config.bm25_b
     assert not hasattr(systems["BM25"].config, "qrels_path")
+    assert not hasattr(systems["BM25+RM3"].config, "qrels_path")
     assert not hasattr(systems["Dense-Jina"].config, "qrels_path")
