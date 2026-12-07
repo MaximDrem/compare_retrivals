@@ -33,7 +33,9 @@ class MuGISettings:
     temperature: float = 0.7
     top_p: float = 0.8
     top_k: int = 20
+    min_p: float = 0.0
     presence_penalty: float = 1.5
+    repetition_penalty: float = 1.0
     seed: int = 0
     enable_thinking: bool = False
 
@@ -100,7 +102,9 @@ class LlamaCppMuGIGenerator:
                     "temperature": self.config.temperature,
                     "top_p": self.config.top_p,
                     "top_k": self.config.top_k,
+                    "min_p": self.config.min_p,
                     "presence_penalty": self.config.presence_penalty,
+                    "repeat_penalty": self.config.repetition_penalty,
                     "seed": self.config.seed + reference_index,
                     "chat_template_kwargs": {
                         "enable_thinking": self.config.enable_thinking

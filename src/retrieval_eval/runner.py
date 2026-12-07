@@ -17,8 +17,20 @@ import numpy as np
 import yaml
 
 from common.chunk_store import ChunkDatabase
+from retrieval_eval.adore import (
+    ADORE_PROMPT_CONFIGURATION,
+    ADORE_QUERYGYM_COMMIT,
+    ADORE_REFERENCE_COMMIT,
+    adore_prompt_manifest,
+    adore_prompt_sha256,
+)
 from retrieval_eval.config import EvalConfig
+from retrieval_eval.csqe import (
+    CSQE_ONE_SHOT_SOURCE,
+    csqe_prompt_sha256,
+)
 from retrieval_eval.dataset import load_benchmark
+from retrieval_eval.hyde import hyde_prompt_sha256
 from retrieval_eval.io import (
     corpus_sha256,
     file_sha256,
@@ -37,7 +49,17 @@ from retrieval_eval.systems import build_systems
 from retrieval_eval.types import Benchmark, QueryGroup, Reranker, Retriever
 
 
-SYSTEM_NAMES = ("BM25", "BM25+RM3", "Query2doc", "MuGI", "Dense-Jina", "B1W")
+SYSTEM_NAMES = (
+    "BM25",
+    "BM25+RM3",
+    "Query2doc",
+    "CSQE",
+    "ADORE",
+    "MuGI",
+    "Dense-Jina",
+    "HyDE",
+    "B1W",
+)
 METRIC_NAMES = ("Final_Recall@60", "Recall@10", "nDCG@10", "Hit@10")
 
 
@@ -194,6 +216,7 @@ def _evaluate_group(
         "candidate_chunk_ids": candidates,
         "final_chunks": final_chunks,
     }
+    retriever_trace = getattr(retriever, "last_trace", None)
     trace = {
         "group_id": group.group_id,
         "technical_failure": failure,
@@ -208,6 +231,8 @@ def _evaluate_group(
             "final": len(final_chunks),
         },
     }
+    if retriever_trace is not None:
+        trace["retriever_trace"] = retriever_trace
     per_query = {"group_id": group.group_id, "metrics": metrics}
     return prediction, trace, per_query
 
@@ -391,6 +416,14 @@ def run_evaluation(
         "qrels": config.qrels_path,
         "benchmark_manifest": config.benchmark_manifest_path,
     }
+    adore_call_records = []
+    if "ADORE" in registry:
+        adore_call_records = sorted(
+            getattr(registry["ADORE"], "call_records", []),
+            key=lambda record: json.dumps(
+                record, sort_keys=True, ensure_ascii=False
+            ),
+        )
     manifest = {
         "schema_version": 1,
         "run_id": destination.name,
@@ -401,6 +434,11 @@ def run_evaluation(
         "python": platform.python_version(),
         "systems": list(system_names),
         "models": {
+            "llm_artifact": {
+                "path": config.llm_artifact_path,
+                "size_bytes": config.llm_artifact_size_bytes,
+                "sha256": config.llm_artifact_sha256,
+            },
             "dense": {
                 "name": config.dense_model,
                 "revision": config.dense_revision,
@@ -411,10 +449,26 @@ def run_evaluation(
                 "endpoint": config.query2doc_endpoint,
                 "timeout_seconds": config.query2doc_timeout_seconds,
             },
+            "csqe": {
+                "name": config.csqe_model,
+                "endpoint": config.csqe_endpoint,
+                "timeout_seconds": config.csqe_timeout_seconds,
+            },
+            "adore": {
+                "name": config.adore_model,
+                "endpoint": config.adore_endpoint,
+                "timeout_seconds": config.adore_timeout_seconds,
+                "quantization": "IQ4_XS",
+            },
             "mugi": {
                 "name": config.mugi_model,
                 "endpoint": config.mugi_endpoint,
                 "timeout_seconds": config.mugi_timeout_seconds,
+            },
+            "hyde": {
+                "name": config.hyde_model,
+                "endpoint": config.hyde_endpoint,
+                "timeout_seconds": config.hyde_timeout_seconds,
             },
             "reranker": {
                 "name": config.reranker_model,
@@ -448,7 +502,9 @@ def run_evaluation(
                     "temperature": config.query2doc_temperature,
                     "top_p": config.query2doc_top_p,
                     "top_k": config.query2doc_top_k,
+                    "min_p": config.query2doc_min_p,
                     "presence_penalty": config.query2doc_presence_penalty,
+                    "repetition_penalty": config.query2doc_repetition_penalty,
                     "dry_multiplier": config.query2doc_dry_multiplier,
                     "dry_base": config.query2doc_dry_base,
                     "dry_allowed_length": config.query2doc_dry_allowed_length,
@@ -456,6 +512,143 @@ def run_evaluation(
                     "enable_thinking": config.query2doc_enable_thinking,
                     "reasoning_format": config.query2doc_reasoning_format,
                 },
+            },
+            "csqe": {
+                "paper": "https://aclanthology.org/2024.eacl-short.34/",
+                "code": "https://github.com/Yibin-Lei/CSQE",
+                "reproduction_status": "adaptation-not-exact-reproduction",
+                "prompt_sha256": csqe_prompt_sha256(),
+                "one_shot_source": CSQE_ONE_SHOT_SOURCE,
+                "prompt_adaptation": "russian-translation-russian-only-verbatim-extraction",
+                "initial_retrieval": {
+                    "backend": "shared-lucene-bm25",
+                    "depth": config.csqe_initial_k,
+                    "document_tokenizer": "spacy-blank-ru",
+                    "max_document_tokens": config.csqe_max_document_tokens,
+                    "max_document_characters": config.csqe_max_document_characters,
+                    "qrels_used": False,
+                },
+                "expansion": {
+                    "keqe_generations": config.csqe_num_expansions_per_type,
+                    "corpus_generations": config.csqe_num_expansions_per_type,
+                    "query_repetitions": config.csqe_num_expansions_per_type,
+                    "key_sentence_extraction": "double-quoted-spans-joined-with-spaces",
+                    "combination": "query-repetitions-keqe-and-corpus-sentences",
+                    "lowercase": True,
+                },
+                "final_backend": "shared-lucene-bm25",
+                "adaptations": [
+                    "GPT-3.5-Turbo-0301 replaced by configured local LLM via llama.cpp",
+                    "temperature changed from 1.0 to 0.7 and fixed llama.cpp sampling parameters added",
+                    "English spaCy tokenizer replaced by Russian tokenizer",
+                    "prompts and one-shot translated to Russian with Russian-only verbatim output instructions",
+                    "shared RussianAnalyzer BM25 and common 60-ID reranking pipeline",
+                ],
+                "generation": {
+                    "request_count": 2,
+                    "n_per_request": config.csqe_num_expansions_per_type,
+                    "seed_strategy": "seed for KEQE; seed + 1 for corpus extraction",
+                    "max_tokens": config.csqe_max_tokens,
+                    "temperature": config.csqe_temperature,
+                    "top_p": config.csqe_top_p,
+                    "top_k": config.csqe_top_k,
+                    "min_p": config.csqe_min_p,
+                    "presence_penalty": config.csqe_presence_penalty,
+                    "repetition_penalty": config.csqe_repetition_penalty,
+                    "seed": config.csqe_seed,
+                    "enable_thinking": config.csqe_enable_thinking,
+                },
+            },
+            "adore": {
+                "paper": "https://arxiv.org/abs/2606.13905",
+                "paper_version": "v2",
+                "code": "https://github.com/aminbigdeli/ADORE",
+                "reference_commit": ADORE_REFERENCE_COMMIT,
+                "querygym_commit": ADORE_QUERYGYM_COMMIT,
+                "reproduction_status": "published-method-adaptation-not-exact-reproduction",
+                "prompt_configuration": ADORE_PROMPT_CONFIGURATION,
+                "prompt_selection": "single-fixed-primary-no-smoke-tuning",
+                "prompt_sha256": adore_prompt_sha256(),
+                "prompts": adore_prompt_manifest(),
+                "algorithm": {
+                    "loop": ["Adapt", "Observe", "Relevance Evaluate"],
+                    "round_1": "zero-shot pseudo-passages",
+                    "rounds_2_plus": "previous-round graded retrieval feedback",
+                    "relevance_assessor": "local-llm-umbrela-no-qrels",
+                    "final_ranking": "one-last-shared-bm25-search-from-last-round-pseudo-passages",
+                },
+                "max_rounds": config.adore_max_rounds,
+                "k_pseudo_refs": config.adore_k_pseudo_refs,
+                "alpha_repeat": config.adore_alpha_repeat,
+                "retrieval_depth": config.adore_retrieval_depth,
+                "judge_depth": config.adore_judge_depth,
+                "evidence_scope": config.adore_evidence_scope,
+                "termination": {
+                    "all_score_3": config.adore_termination_all_score_3,
+                    "coverage_saturation": config.adore_termination_coverage_saturation,
+                    "min_new_docs": config.adore_saturation_min_new_docs,
+                    "consecutive_rounds": config.adore_saturation_consecutive_rounds,
+                    "round_budget": config.adore_max_rounds,
+                },
+                "backend": "shared-lucene-bm25-russian-analyzer",
+                "final_candidate_limit": 60,
+                "qrels_used": False,
+                "observations": {
+                    "canonical_chunk_ids": True,
+                    "raw_chunk_text": "full-unmodified",
+                    "numeric_retrieval_scores_exposed_to_llm": False,
+                    "read_tool": False,
+                },
+                "output_schema": {
+                    "reformulator": "plain-text pseudo-passage",
+                    "judge": "##final score: [0-3]",
+                    "feedback_labels": [
+                        "[score 3]",
+                        "[score 2]",
+                        "[score 1, intent-drifted]",
+                        "[score 0, irrelevant]",
+                    ],
+                },
+                "generation": {
+                    "reformulator_max_tokens": config.adore_reformulator_max_tokens,
+                    "judge_max_tokens": config.adore_judge_max_tokens,
+                    "num_threads": config.adore_num_threads,
+                    "seed_strategy": "sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
+                    "call_identity_fields": [
+                        "query",
+                        "round_idx",
+                        "role",
+                        "call_index",
+                        "retry",
+                        "chunk_id",
+                    ],
+                    "call_seeds": adore_call_records,
+                    "temperature": config.adore_temperature,
+                    "top_p": config.adore_top_p,
+                    "presence_penalty": config.adore_presence_penalty,
+                    "extra_body": {
+                        "top_k": config.adore_top_k,
+                        "min_p": config.adore_min_p,
+                        "repeat_penalty": config.adore_repetition_penalty,
+                        "chat_template_kwargs": {
+                            "enable_thinking": config.adore_enable_thinking
+                        },
+                    },
+                    "judge_parse_retries": 1,
+                },
+                "original_configuration_differences": [
+                    "GPT-4.1 reformulator and judge replaced by configured local LLM via llama.cpp port 8070",
+                    "reformulator temperature 1.0 and judge temperature 0.0 both fixed to 0.7; top_p=0.8, min_p=0.0, top_k=20, repeat_penalty=1.0 and enable_thinking=false; other sampling parameters are recorded in generation",
+                    "reference English prompts translated to Russian; structured labels and judge output schema preserved",
+                    "shared RussianAnalyzer BM25 uses the common k1/b and final 60-ID candidate cap instead of a separate index and 1000-ID output",
+                    "model-facing evidence uses canonical chunk IDs and full raw chunk text without reference 500-token/320-character truncation or BM25 scores",
+                    "benchmark qrels are unavailable to and unused by the LLM relevance assessor",
+                    "reformulator max_tokens increased from 128 to 512 and judge max_tokens from 256 to 2048 so local Qwen outputs are not truncated before completion",
+                    "within-round LLM fan-out capped at 3 concurrent requests to match the available llama.cpp slots; query groups remain sequential",
+                    "deterministic 31-bit per-call seeds are derived from query/round/role/call/retry/chunk identity and recorded with every call",
+                    "generation or judge-parse failure uses the last completed-round ranking when available; reference quality/coverage stopping rules are unchanged",
+                    "OpenAI disk caching and transient network retries are not enabled; the reference UMBRELA parse retry is preserved",
+                ],
             },
             "mugi": {
                 "paper": "https://aclanthology.org/2024.findings-emnlp.103/",
@@ -471,9 +664,36 @@ def run_evaluation(
                     "temperature": config.mugi_temperature,
                     "top_p": config.mugi_top_p,
                     "top_k": config.mugi_top_k,
+                    "min_p": config.mugi_min_p,
                     "presence_penalty": config.mugi_presence_penalty,
+                    "repetition_penalty": config.mugi_repetition_penalty,
                     "seed": config.mugi_seed,
                     "enable_thinking": config.mugi_enable_thinking,
+                },
+            },
+            "hyde": {
+                "paper": "https://aclanthology.org/2023.acl-long.99/",
+                "code": "https://github.com/texttron/hyde",
+                "prompt_sha256": hyde_prompt_sha256(),
+                "prompt_adaptation": "russian-npa-zero-shot",
+                "num_hypothetical_documents": config.hyde_num_hypothetical_documents,
+                "embedding_aggregation": "mean-of-query-and-hypothetical-document-embeddings",
+                "include_query_embedding": True,
+                "post_aggregation_normalization": False,
+                "encoder_prompt": "query",
+                "generation": {
+                    "request_count": config.hyde_num_hypothetical_documents,
+                    "n_per_request": 1,
+                    "seed_strategy": "seed + document_index",
+                    "max_tokens": config.hyde_max_tokens,
+                    "temperature": config.hyde_temperature,
+                    "top_p": config.hyde_top_p,
+                    "top_k": config.hyde_top_k,
+                    "min_p": config.hyde_min_p,
+                    "presence_penalty": config.hyde_presence_penalty,
+                    "repetition_penalty": config.hyde_repetition_penalty,
+                    "seed": config.hyde_seed,
+                    "enable_thinking": config.hyde_enable_thinking,
                 },
             },
             "analyzer": "org.apache.lucene.analysis.ru.RussianAnalyzer",

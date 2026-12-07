@@ -11,8 +11,24 @@ from typing import Sequence
 import numpy as np
 
 from common.chunk_store import ChunkDatabase
+from retrieval_eval.adore import (
+    ADOREDocument,
+    ADOREJudgeResult,
+    ADORERelevanceAssessor,
+    ADOREReformulator,
+    ADORERound,
+    ADORESettings,
+    LlamaCppADOREClient,
+    build_adore_query,
+)
 from retrieval_eval.config import EvalConfig
+from retrieval_eval.csqe import CSQESettings, LlamaCppCSQEGenerator, build_expanded_query
 from retrieval_eval.io import corpus_sha256, write_json
+from retrieval_eval.hyde import (
+    HyDESettings,
+    LlamaCppHyDEGenerator,
+    average_hyde_embeddings,
+)
 from retrieval_eval.mugi import (
     LlamaCppMuGIGenerator,
     MuGISettings,
@@ -235,6 +251,328 @@ class Query2docRetriever(BM25Retriever):
         return self._rank_hits(hits, limit)
 
 
+class CSQERetriever(BM25Retriever):
+    def __init__(
+        self,
+        config: BM25Settings,
+        csqe_config: CSQESettings,
+        store: ChunkDatabase,
+        generator=None,
+    ):
+        super().__init__(config, store)
+        self.csqe_config = csqe_config
+        self.generator = generator or LlamaCppCSQEGenerator(csqe_config)
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        initial_hits = self.searcher.search(query, k=self.csqe_config.initial_k)
+        initial_ids = self._rank_hits(initial_hits, self.csqe_config.initial_k)
+        if not initial_ids:
+            raise ValueError("CSQE initial retrieval returned no documents")
+        documents = [self.store.get_by_id(chunk_id).text for chunk_id in initial_ids]
+        keqe_responses, csqe_responses = self.generator.generate(query, documents)
+        expected_count = self.csqe_config.num_expansions_per_type
+        if len(keqe_responses) != expected_count or len(csqe_responses) != expected_count:
+            raise ValueError("CSQE generator returned an unexpected expansion count")
+        expanded_query = build_expanded_query(query, keqe_responses, csqe_responses)
+        limit = min(top_k, 60)
+        hits = self.searcher.search(expanded_query, k=limit)
+        return self._rank_hits(hits, limit)
+
+
+class ADORERetriever(BM25Retriever):
+    def __init__(
+        self,
+        config: BM25Settings,
+        adore_config: ADORESettings,
+        store: ChunkDatabase,
+        client=None,
+        reformulator=None,
+        assessor=None,
+    ):
+        super().__init__(config, store)
+        self.adore_config = adore_config
+        self.client = client or LlamaCppADOREClient(adore_config)
+        self.reformulator = reformulator or ADOREReformulator(
+            adore_config, self.client
+        )
+        self.assessor = assessor or ADORERelevanceAssessor(adore_config, self.client)
+        self.last_trace = None
+
+    @property
+    def call_records(self) -> list[dict]:
+        return list(getattr(self.client, "call_records", []))
+
+    def _search_documents(self, query: str, top_k: int) -> list[ADOREDocument]:
+        hits = self.searcher.search(query, k=top_k)
+        documents = []
+        seen = set()
+        for hit in hits:
+            chunk_id = str(hit.docid)
+            chunk = self.store.get_by_id(chunk_id)
+            if chunk is None:
+                raise ValueError(f"Lucene returned unknown chunk ID: {chunk_id}")
+            score = float(hit.score)
+            if not math.isfinite(score):
+                raise ValueError(f"Lucene returned non-finite score for {chunk_id}")
+            if chunk_id not in seen:
+                seen.add(chunk_id)
+                documents.append(ADOREDocument(chunk_id, chunk.text, score))
+        documents.sort(
+            key=lambda document: (
+                -document.bm25_score,
+                self.positions[document.chunk_id],
+            )
+        )
+        return documents[:top_k]
+
+    def _evidence(
+        self,
+        rounds: list[ADORERound],
+        documents: dict[str, str],
+        scores: dict[str, int],
+    ) -> tuple[dict[str, str], dict[str, int]]:
+        scope = self.adore_config.evidence_scope
+        if scope == "all":
+            return documents, scores
+        if not rounds:
+            return {}, {}
+        if scope == "previous_round":
+            ids = set(rounds[-1].retrieved_doc_ids)
+        elif scope == "previous_round_new":
+            ids = set(rounds[-1].new_doc_ids)
+        else:
+            raise ValueError(f"Unknown ADORE evidence_scope: {scope}")
+        return (
+            {chunk_id: text for chunk_id, text in documents.items() if chunk_id in ids},
+            {chunk_id: score for chunk_id, score in scores.items() if chunk_id in ids},
+        )
+
+    def _use_completed_round_fallback(
+        self,
+        rounds: list[ADORERound],
+        completed_rankings: list[list[ADOREDocument]],
+        failed_round: int,
+        failure_stage: str,
+        error: Exception,
+        top_k: int,
+        judge_scores: dict[str, int],
+        best_bm25: dict[str, float],
+        parse_failed: set[str],
+    ) -> list[str]:
+        if not rounds:
+            raise error
+        source = rounds[-1]
+        final_documents = completed_rankings[-1][: min(top_k, 60)]
+        self.last_trace.update(
+            {
+                "termination_reason": f"{failure_stage}_failure",
+                "judge_scores": judge_scores,
+                "judge_parse_failures": sorted(parse_failed),
+                "doc_best_bm25": {
+                    chunk_id: best_bm25[chunk_id] for chunk_id in judge_scores
+                },
+                "final_query": source.expanded_query,
+                "final_ranking": [
+                    {
+                        "chunk_id": document.chunk_id,
+                        "bm25_score": document.bm25_score,
+                    }
+                    for document in final_documents
+                ],
+                "fallback": {
+                    "used": True,
+                    "reason": f"{failure_stage}_failure",
+                    "source_round": source.round_idx,
+                    "failed_round": failed_round,
+                    "failure_stage": failure_stage,
+                    "error_type": type(error).__name__,
+                    "message": str(error),
+                },
+            }
+        )
+        return [document.chunk_id for document in final_documents]
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        config = self.adore_config
+        rounds: list[ADORERound] = []
+        completed_rankings: list[list[ADOREDocument]] = []
+        seen_doc_ids: set[str] = set()
+        documents: dict[str, str] = {}
+        judge_scores: dict[str, int] = {}
+        best_bm25: dict[str, float] = {}
+        parse_failed: set[str] = set()
+        low_new_streak = 0
+        termination_reason = None
+        self.last_trace = {
+            "original_query": query,
+            "rounds": [],
+            "termination_reason": None,
+            "final_query": "",
+            "final_ranking": [],
+            "bm25_calls": 0,
+            "fallback": {"used": False},
+        }
+        for round_idx in range(1, config.max_rounds + 1):
+            try:
+                if round_idx == 1:
+                    expanded, refs, meta = self.reformulator.reformulate_round1(query)
+                else:
+                    scope_documents, scope_scores = self._evidence(
+                        rounds, documents, judge_scores
+                    )
+                    expanded, refs, meta = self.reformulator.reformulate_iter(
+                        query, scope_documents, scope_scores, round_idx
+                    )
+            except Exception as error:
+                return self._use_completed_round_fallback(
+                    rounds,
+                    completed_rankings,
+                    round_idx,
+                    "generation",
+                    error,
+                    top_k,
+                    judge_scores,
+                    best_bm25,
+                    parse_failed,
+                )
+            current = ADORERound(
+                round_idx=round_idx,
+                pseudo_refs=refs,
+                expanded_query=expanded,
+                reformulator_meta=meta,
+            )
+            retrieved = self._search_documents(expanded, config.retrieval_depth)
+            self.last_trace["bm25_calls"] += 1
+            current.retrieved_doc_ids = [document.chunk_id for document in retrieved]
+            current.bm25_scores = {
+                document.chunk_id: document.bm25_score for document in retrieved
+            }
+            for document in retrieved:
+                best_bm25[document.chunk_id] = max(
+                    document.bm25_score,
+                    best_bm25.get(document.chunk_id, float("-inf")),
+                )
+            new_pool = [
+                document
+                for document in retrieved
+                if document.chunk_id not in seen_doc_ids
+            ]
+            current.n_new_docs_pool = len(new_pool)
+            current.duplicate_count = len(retrieved) - len(new_pool)
+            new_in_top = [
+                document
+                for document in retrieved[:10]
+                if document.chunk_id not in seen_doc_ids
+            ]
+            current.new_doc_ids = [document.chunk_id for document in new_in_top]
+            docs_to_judge = sorted(
+                new_in_top, key=lambda document: document.bm25_score, reverse=True
+            )[: config.judge_depth]
+            judged = []
+            if docs_to_judge:
+                try:
+                    judged = self.assessor.judge_batch(
+                        query, docs_to_judge, round_idx
+                    )
+                    if len(judged) != len(docs_to_judge) or any(
+                        result.chunk_id != document.chunk_id
+                        for result, document in zip(judged, docs_to_judge)
+                    ):
+                        raise ValueError("ADORE judge returned an invalid result sequence")
+                except Exception as error:
+                    judged = [
+                        ADOREJudgeResult(
+                            document.chunk_id,
+                            None,
+                            f"ERROR: {error}",
+                            parse_failed=True,
+                        )
+                        for document in docs_to_judge
+                    ]
+            failed_judgments = [result for result in judged if result.parse_failed]
+            if failed_judgments:
+                failed_ids = ",".join(result.chunk_id for result in failed_judgments)
+                parse_failed.update(result.chunk_id for result in failed_judgments)
+                return self._use_completed_round_fallback(
+                    rounds,
+                    completed_rankings,
+                    round_idx,
+                    "parse",
+                    RuntimeError(
+                        f"ADORE relevance parse failure for chunks: {failed_ids}"
+                    ),
+                    top_k,
+                    judge_scores,
+                    best_bm25,
+                    parse_failed,
+                )
+            for document, result in zip(docs_to_judge, judged):
+                chunk_id = document.chunk_id
+                current.judge_results[chunk_id] = result
+                seen_doc_ids.add(chunk_id)
+                documents[chunk_id] = document.text
+                effective_score = result.score if result.score is not None else 0
+                judge_scores[chunk_id] = max(
+                    effective_score, judge_scores.get(chunk_id, -1)
+                )
+                if result.parse_failed:
+                    parse_failed.add(chunk_id)
+            completed_rankings.append(retrieved)
+            rounds.append(current)
+            self.last_trace["rounds"] = [item.to_dict() for item in rounds]
+            if (
+                config.termination_all_score_3
+                and current.judge_results
+                and all(
+                    (result.score or 0) == 3
+                    for result in current.judge_results.values()
+                )
+            ):
+                termination_reason = "quality_saturation"
+                break
+            if config.termination_coverage_saturation:
+                low_new_streak = (
+                    low_new_streak + 1
+                    if len(current.new_doc_ids) < config.saturation_min_new_docs
+                    else 0
+                )
+                if low_new_streak >= config.saturation_consecutive_rounds:
+                    termination_reason = "coverage_saturation"
+                    break
+        if termination_reason is None:
+            termination_reason = "round_budget"
+        final_query, _ = build_adore_query(
+            query, rounds[-1].pseudo_refs, alpha=config.alpha_repeat
+        )
+        final_documents = self._search_documents(final_query, min(top_k, 60))
+        self.last_trace.update(
+            {
+                "termination_reason": termination_reason,
+                "judge_scores": judge_scores,
+                "judge_parse_failures": sorted(parse_failed),
+                "doc_best_bm25": {
+                    chunk_id: best_bm25[chunk_id] for chunk_id in judge_scores
+                },
+                "final_query": final_query,
+                "final_ranking": [
+                    {
+                        "chunk_id": document.chunk_id,
+                        "bm25_score": document.bm25_score,
+                    }
+                    for document in final_documents
+                ],
+                "bm25_calls": self.last_trace["bm25_calls"] + 1,
+            }
+        )
+        return [document.chunk_id for document in final_documents]
+
+
 class MuGIRetriever(BM25Retriever):
     def __init__(
         self,
@@ -305,12 +643,14 @@ class DenseJinaRetriever:
     def initialize(self) -> None:
         self._initialize()
 
-    def retrieve(self, query: str, top_k: int) -> list[str]:
-        if top_k < 1:
-            raise ValueError("top_k must be positive")
+    def encode_queries(self, texts: Sequence[str]) -> np.ndarray:
+        if isinstance(texts, (str, bytes)) or not isinstance(texts, Sequence):
+            raise TypeError("Dense-Jina texts must be a sequence of strings")
+        if not texts or any(not isinstance(text, str) or not text.strip() for text in texts):
+            raise ValueError("Dense-Jina texts must be non-empty strings")
         self._initialize()
         embedding = self.model.encode(
-            [query],
+            list(texts),
             task="retrieval",
             prompt_name="query",
             show_progress_bar=False,
@@ -318,6 +658,19 @@ class DenseJinaRetriever:
             normalize_embeddings=True,
         )
         embedding = np.asarray(embedding, dtype="float32")
+        if embedding.shape != (len(texts), self.index.d):
+            raise ValueError("Dense-Jina encoder returned an unexpected embedding shape")
+        if not np.isfinite(embedding).all():
+            raise ValueError("Dense-Jina encoder returned non-finite embeddings")
+        return embedding
+
+    def search_embedding(self, embedding: np.ndarray, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        embedding = np.asarray(embedding, dtype="float32")
+        if embedding.shape != (1, self.index.d) or not np.isfinite(embedding).all():
+            raise ValueError("Dense-Jina search embedding has an invalid shape or values")
         scores, indices = self.index.search(embedding, min(top_k, self.index.ntotal))
         ordered = []
         for index, score in zip(indices[0], scores[0]):
@@ -332,6 +685,37 @@ class DenseJinaRetriever:
             ordered.append((index, score))
         ordered.sort(key=lambda item: (-item[1], item[0]))
         return [self.store.chunks[index].id for index, _ in ordered[:top_k]]
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        embedding = self.encode_queries([query])
+        return self.search_embedding(embedding, top_k)
+
+
+class HyDERetriever:
+    def __init__(
+        self,
+        dense: DenseJinaRetriever,
+        hyde_config: HyDESettings,
+        generator=None,
+    ):
+        self.dense = dense
+        self.hyde_config = hyde_config
+        self.generator = generator or LlamaCppHyDEGenerator(hyde_config)
+
+    def initialize(self) -> None:
+        self.dense.initialize()
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        hypothetical_documents = self.generator.generate(query)
+        if len(hypothetical_documents) != self.hyde_config.num_hypothetical_documents:
+            raise ValueError("HyDE generator returned an unexpected document count")
+        embeddings = self.dense.encode_queries([query, *hypothetical_documents])
+        hyde_embedding = average_hyde_embeddings(embeddings)
+        return self.dense.search_embedding(hyde_embedding, min(top_k, 60))
 
 
 def reciprocal_rank_fusion(
@@ -395,13 +779,66 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             temperature=config.query2doc_temperature,
             top_p=config.query2doc_top_p,
             top_k=config.query2doc_top_k,
+            min_p=config.query2doc_min_p,
             presence_penalty=config.query2doc_presence_penalty,
+            repetition_penalty=config.query2doc_repetition_penalty,
             dry_multiplier=config.query2doc_dry_multiplier,
             dry_base=config.query2doc_dry_base,
             dry_allowed_length=config.query2doc_dry_allowed_length,
             seed=config.query2doc_seed,
             enable_thinking=config.query2doc_enable_thinking,
             reasoning_format=config.query2doc_reasoning_format,
+        ),
+        store,
+    )
+    csqe = CSQERetriever(
+        bm25.config,
+        CSQESettings(
+            endpoint=config.csqe_endpoint,
+            model=config.csqe_model,
+            timeout_seconds=config.csqe_timeout_seconds,
+            initial_k=config.csqe_initial_k,
+            num_expansions_per_type=config.csqe_num_expansions_per_type,
+            max_document_tokens=config.csqe_max_document_tokens,
+            max_document_characters=config.csqe_max_document_characters,
+            max_tokens=config.csqe_max_tokens,
+            temperature=config.csqe_temperature,
+            top_p=config.csqe_top_p,
+            top_k=config.csqe_top_k,
+            min_p=config.csqe_min_p,
+            presence_penalty=config.csqe_presence_penalty,
+            repetition_penalty=config.csqe_repetition_penalty,
+            seed=config.csqe_seed,
+            enable_thinking=config.csqe_enable_thinking,
+        ),
+        store,
+    )
+    adore = ADORERetriever(
+        bm25.config,
+        ADORESettings(
+            endpoint=config.adore_endpoint,
+            model=config.adore_model,
+            timeout_seconds=config.adore_timeout_seconds,
+            max_rounds=config.adore_max_rounds,
+            k_pseudo_refs=config.adore_k_pseudo_refs,
+            alpha_repeat=config.adore_alpha_repeat,
+            retrieval_depth=config.adore_retrieval_depth,
+            judge_depth=config.adore_judge_depth,
+            evidence_scope=config.adore_evidence_scope,
+            termination_all_score_3=config.adore_termination_all_score_3,
+            termination_coverage_saturation=config.adore_termination_coverage_saturation,
+            saturation_min_new_docs=config.adore_saturation_min_new_docs,
+            saturation_consecutive_rounds=config.adore_saturation_consecutive_rounds,
+            reformulator_max_tokens=config.adore_reformulator_max_tokens,
+            judge_max_tokens=config.adore_judge_max_tokens,
+            num_threads=config.adore_num_threads,
+            temperature=config.adore_temperature,
+            top_p=config.adore_top_p,
+            top_k=config.adore_top_k,
+            min_p=config.adore_min_p,
+            presence_penalty=config.adore_presence_penalty,
+            repetition_penalty=config.adore_repetition_penalty,
+            enable_thinking=config.adore_enable_thinking,
         ),
         store,
     )
@@ -417,7 +854,9 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             temperature=config.mugi_temperature,
             top_p=config.mugi_top_p,
             top_k=config.mugi_top_k,
+            min_p=config.mugi_min_p,
             presence_penalty=config.mugi_presence_penalty,
+            repetition_penalty=config.mugi_repetition_penalty,
             seed=config.mugi_seed,
             enable_thinking=config.mugi_enable_thinking,
         ),
@@ -434,11 +873,32 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         ),
         store,
     )
+    hyde = HyDERetriever(
+        dense,
+        HyDESettings(
+            endpoint=config.hyde_endpoint,
+            model=config.hyde_model,
+            timeout_seconds=config.hyde_timeout_seconds,
+            num_hypothetical_documents=config.hyde_num_hypothetical_documents,
+            max_tokens=config.hyde_max_tokens,
+            temperature=config.hyde_temperature,
+            top_p=config.hyde_top_p,
+            top_k=config.hyde_top_k,
+            min_p=config.hyde_min_p,
+            presence_penalty=config.hyde_presence_penalty,
+            repetition_penalty=config.hyde_repetition_penalty,
+            seed=config.hyde_seed,
+            enable_thinking=config.hyde_enable_thinking,
+        ),
+    )
     return {
         "BM25": bm25,
         "BM25+RM3": bm25_rm3,
         "Query2doc": query2doc,
+        "CSQE": csqe,
+        "ADORE": adore,
         "MuGI": mugi,
         "Dense-Jina": dense,
+        "HyDE": hyde,
         "B1W": B1WRetriever(bm25, dense, config.rrf_k),
     }

@@ -72,7 +72,9 @@ class Query2docSettings:
     temperature: float = 0.7
     top_p: float = 0.8
     top_k: int = 20
+    min_p: float = 0.0
     presence_penalty: float = 1.5
+    repetition_penalty: float = 1.0
     dry_multiplier: float = 0.0
     dry_base: float = 1.75
     dry_allowed_length: int = 2
@@ -139,7 +141,9 @@ class LlamaCppQuery2docGenerator:
                 "temperature": self.config.temperature,
                 "top_p": self.config.top_p,
                 "top_k": self.config.top_k,
+                "min_p": self.config.min_p,
                 "presence_penalty": self.config.presence_penalty,
+                "repeat_penalty": self.config.repetition_penalty,
                 "dry_multiplier": self.config.dry_multiplier,
                 "dry_base": self.config.dry_base,
                 "dry_allowed_length": self.config.dry_allowed_length,

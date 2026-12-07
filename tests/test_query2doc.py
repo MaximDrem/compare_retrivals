@@ -83,7 +83,9 @@ def test_llama_cpp_generator_fixes_model_and_generation_parameters() -> None:
         "temperature": 0.7,
         "top_p": 0.8,
         "top_k": 20,
+        "min_p": 0.0,
         "presence_penalty": 1.5,
+        "repeat_penalty": 1.0,
         "dry_multiplier": 0.0,
         "dry_base": 1.75,
         "dry_allowed_length": 2,
@@ -231,6 +233,11 @@ def test_query2doc_target_only_smoke_and_manifest(
         def rerank(self, query, documents):
             return [DocumentScore(index, float(-index)) for index in range(len(documents))]
 
+    benchmark_config = benchmark_config.model_copy(update={
+        "llm_artifact_path": "/models/fixed.gguf",
+        "llm_artifact_size_bytes": 123,
+        "llm_artifact_sha256": "abc123",
+    })
     destination = run_evaluation(
         benchmark_config,
         system_names=["Query2doc"],
@@ -250,6 +257,11 @@ def test_query2doc_target_only_smoke_and_manifest(
     assert len(predictions[0]["final_chunks"]) <= 60
     manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["systems"] == ["Query2doc"]
+    assert manifest["models"]["llm_artifact"] == {
+        "path": "/models/fixed.gguf",
+        "size_bytes": 123,
+        "sha256": "abc123",
+    }
     assert manifest["models"]["query2doc"] == {
         "name": "qwen36-35b",
         "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
@@ -269,7 +281,9 @@ def test_query2doc_target_only_smoke_and_manifest(
             "temperature": 0.7,
             "top_p": 0.8,
             "top_k": 20,
+            "min_p": 0.0,
             "presence_penalty": 1.5,
+            "repetition_penalty": 1.0,
             "dry_multiplier": 0.0,
             "dry_base": 1.75,
             "dry_allowed_length": 2,

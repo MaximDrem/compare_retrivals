@@ -27,6 +27,9 @@ class EvalConfig(BaseModel):
     rm3_fb_terms: int = Field(default=10, ge=1)
     rm3_original_query_weight: float = Field(default=0.5, ge=0, le=1)
     rm3_filter_terms: bool = False
+    llm_artifact_path: str | None = None
+    llm_artifact_size_bytes: int | None = Field(default=None, gt=0)
+    llm_artifact_sha256: str | None = None
     query2doc_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
     query2doc_model: str = "qwen36-35b"
     query2doc_timeout_seconds: float = Field(default=120.0, gt=0)
@@ -36,7 +39,9 @@ class EvalConfig(BaseModel):
     query2doc_temperature: float = Field(default=0.7, ge=0)
     query2doc_top_p: float = Field(default=0.8, gt=0, le=1)
     query2doc_top_k: int = Field(default=20, ge=0)
+    query2doc_min_p: float = Field(default=0.0, ge=0, le=1)
     query2doc_presence_penalty: float = Field(default=1.5, ge=0, le=2)
+    query2doc_repetition_penalty: float = Field(default=1.0, gt=0)
     query2doc_dry_multiplier: float = Field(default=0.0, ge=0)
     query2doc_dry_base: float = Field(default=1.75, ge=1)
     query2doc_dry_allowed_length: int = Field(default=2, ge=1)
@@ -52,9 +57,63 @@ class EvalConfig(BaseModel):
     mugi_temperature: float = Field(default=0.7, ge=0)
     mugi_top_p: float = Field(default=0.8, gt=0, le=1)
     mugi_top_k: int = Field(default=20, ge=0)
+    mugi_min_p: float = Field(default=0.0, ge=0, le=1)
     mugi_presence_penalty: float = Field(default=1.5, ge=0, le=2)
+    mugi_repetition_penalty: float = Field(default=1.0, gt=0)
     mugi_seed: int = Field(default=0, ge=0)
     mugi_enable_thinking: bool = False
+    hyde_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
+    hyde_model: str = "qwen36-35b"
+    hyde_timeout_seconds: float = Field(default=120.0, gt=0)
+    hyde_num_hypothetical_documents: int = Field(default=8, ge=1)
+    hyde_max_tokens: int = Field(default=512, ge=1)
+    hyde_temperature: float = Field(default=0.7, ge=0)
+    hyde_top_p: float = Field(default=0.8, gt=0, le=1)
+    hyde_top_k: int = Field(default=20, ge=0)
+    hyde_min_p: float = Field(default=0.0, ge=0, le=1)
+    hyde_presence_penalty: float = Field(default=1.5, ge=0, le=2)
+    hyde_repetition_penalty: float = Field(default=1.0, gt=0)
+    hyde_seed: int = Field(default=0, ge=0)
+    hyde_enable_thinking: bool = False
+    csqe_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
+    csqe_model: str = "qwen36-35b"
+    csqe_timeout_seconds: float = Field(default=120.0, gt=0)
+    csqe_initial_k: int = Field(default=10, ge=1)
+    csqe_num_expansions_per_type: int = Field(default=2, ge=1)
+    csqe_max_document_tokens: int = Field(default=128, ge=1)
+    csqe_max_document_characters: int = Field(default=1280, ge=1)
+    csqe_max_tokens: int = Field(default=4096, ge=1)
+    csqe_temperature: float = Field(default=0.7, ge=0)
+    csqe_top_p: float = Field(default=0.8, gt=0, le=1)
+    csqe_top_k: int = Field(default=20, ge=0)
+    csqe_min_p: float = Field(default=0.0, ge=0, le=1)
+    csqe_presence_penalty: float = Field(default=1.5, ge=0, le=2)
+    csqe_repetition_penalty: float = Field(default=1.0, gt=0)
+    csqe_seed: int = Field(default=0, ge=0)
+    csqe_enable_thinking: bool = False
+    adore_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
+    adore_model: str = "qwen36-35b"
+    adore_timeout_seconds: float = Field(default=120.0, gt=0)
+    adore_max_rounds: int = Field(default=5, ge=1)
+    adore_k_pseudo_refs: int = Field(default=5, ge=1)
+    adore_alpha_repeat: int = Field(default=5, ge=1)
+    adore_retrieval_depth: int = Field(default=1000, ge=10)
+    adore_judge_depth: int = Field(default=10, ge=1, le=10)
+    adore_evidence_scope: str = "previous_round"
+    adore_termination_all_score_3: bool = True
+    adore_termination_coverage_saturation: bool = True
+    adore_saturation_min_new_docs: int = Field(default=1, ge=0)
+    adore_saturation_consecutive_rounds: int = Field(default=2, ge=1)
+    adore_reformulator_max_tokens: int = Field(default=512, ge=1)
+    adore_judge_max_tokens: int = Field(default=2048, ge=1)
+    adore_num_threads: int = Field(default=3, ge=1)
+    adore_temperature: float = Field(default=0.7, ge=0)
+    adore_top_p: float = Field(default=0.8, gt=0, le=1)
+    adore_top_k: int = Field(default=20, ge=0)
+    adore_min_p: float = Field(default=0.0, ge=0, le=1)
+    adore_presence_penalty: float = Field(default=1.5, ge=0, le=2)
+    adore_repetition_penalty: float = Field(default=1.0, gt=0)
+    adore_enable_thinking: bool = False
     dense_model: str = "jinaai/jina-embeddings-v5-text-small"
     dense_revision: str | None = None
     dense_device: str = "cuda"
