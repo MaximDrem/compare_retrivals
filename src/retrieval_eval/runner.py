@@ -62,6 +62,7 @@ SYSTEM_NAMES = (
     "ADORE",
     "MuGI",
     "MuGI-Dense-Jina",
+    "MuGI-Hybrid-RRF",
     "Dense-Jina",
     "HyDE",
     "B1W",
@@ -441,6 +442,13 @@ def run_evaluation(
         )
         if not isinstance(mugi_dense_source, dict):
             raise RuntimeError("MuGI-Dense-Jina did not load its source artifact")
+    mugi_hybrid_source = None
+    if "MuGI-Hybrid-RRF" in system_names:
+        mugi_hybrid_source = getattr(
+            registry["MuGI-Hybrid-RRF"], "source_artifact_manifest", None
+        )
+        if not isinstance(mugi_hybrid_source, dict):
+            raise RuntimeError("MuGI-Hybrid-RRF did not load its source artifacts")
     adore_call_records = []
     if "ADORE" in registry:
         adore_call_records = sorted(
@@ -782,6 +790,31 @@ def run_evaluation(
                     "existing FAISS document vectors are reconstructed for negative feedback",
                     "common canonical-ID validation, Jina reranker and scorer retained",
                 ],
+            },
+            "mugi_hybrid_rrf": {
+                "system_type": "fusion-ablation-of-existing-mugi-configurations",
+                "reproduction_status": "artifact-backed-ablation-not-a-new-published-method",
+                "source_artifacts": mugi_hybrid_source,
+                "backend": "saved-paired-rankings-rrf-no-retriever-execution",
+                "input_rankings": {
+                    "bm25": "saved-mugi-candidate-chunk-ids-at-60",
+                    "dense": "saved-native-mugi-dense-jina-candidate-chunk-ids-at-60",
+                    "accepted_generations_match": True,
+                    "query_groups_match": True,
+                },
+                "fusion": "existing-reciprocal-rank-fusion",
+                "formula": "sum_over_branches(1/(rrf_k+one_based_rank))",
+                "rrf_k": config.rrf_k,
+                "limit": 60,
+                "tie_breaking": "canonical-chunk-id",
+                "pre_fusion_union_scored_as_a_system": False,
+                "union_recall_used_for_comparison": False,
+                "new_llm_calls": 0,
+                "bm25_search_calls": 0,
+                "dense_search_calls": 0,
+                "internal_reranker": False,
+                "common_jina_reranker": True,
+                "common_scorer": True,
             },
             "hyde": {
                 "paper": "https://aclanthology.org/2023.acl-long.99/",

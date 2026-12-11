@@ -55,6 +55,8 @@ mugi_enable_thinking: false
 mugi_dense_source_run_dir: var/benchmark/final/evaluation/retrieval/mugi_paired_30
 mugi_dense_calibration_alpha: 0.2
 mugi_dense_reciprocal_k: 4
+mugi_hybrid_bm25_source_run_dir: var/benchmark/final/evaluation/retrieval/mugi_paired_30
+mugi_hybrid_dense_source_run_dir: var/benchmark/final/evaluation/retrieval/mugi_dense_jina_native_smoke_30
 hyde_endpoint: http://127.0.0.1:8070/v1/chat/completions
 hyde_model: qwen36-35b
 hyde_timeout_seconds: 120

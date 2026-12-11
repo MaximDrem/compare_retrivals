@@ -38,6 +38,7 @@ from retrieval_eval.mugi import (
     validate_mugi_model_artifact,
 )
 from retrieval_eval.mugi_dense import MuGIDenseJinaRetriever, MuGIDenseSettings
+from retrieval_eval.mugi_hybrid import MuGIHybridRRFRetriever, MuGIHybridSettings
 from retrieval_eval.query2doc import (
     LlamaCppQuery2docGenerator,
     Query2docSettings,
@@ -982,6 +983,16 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             reciprocal_k=config.mugi_dense_reciprocal_k,
         ),
     )
+    mugi_hybrid = MuGIHybridRRFRetriever(
+        MuGIHybridSettings(
+            bm25_source_run_dir=config.mugi_hybrid_bm25_source_run_dir,
+            dense_source_run_dir=config.mugi_hybrid_dense_source_run_dir,
+            mugi_config=mugi.mugi_config,
+            prompt_sha256=mugi_prompt_sha256(),
+            rrf_k=config.rrf_k,
+        ),
+        reciprocal_rank_fusion,
+    )
     hyde = HyDERetriever(
         dense,
         HyDESettings(
@@ -1009,6 +1020,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         "ADORE": adore,
         "MuGI": mugi,
         "MuGI-Dense-Jina": mugi_dense,
+        "MuGI-Hybrid-RRF": mugi_hybrid,
         "Dense-Jina": dense,
         "HyDE": hyde,
         "B1W": B1WRetriever(bm25, dense, config.rrf_k),
