@@ -48,6 +48,9 @@ class EvalConfig(BaseModel):
     query2doc_seed: int = Field(default=0, ge=0)
     query2doc_enable_thinking: bool = False
     query2doc_reasoning_format: str = "deepseek"
+    query2doc_dense_source_run_dir: Path = Path(
+        "var/benchmark/final/evaluation/retrieval/query2doc_paired_30"
+    )
     mugi_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
     mugi_model: str = "qwen36-35b"
     mugi_timeout_seconds: float = Field(default=120.0, gt=0)
@@ -137,6 +140,7 @@ class EvalConfig(BaseModel):
             "qrels_path",
             "benchmark_manifest_path",
             "output_dir",
+            "query2doc_dense_source_run_dir",
         ):
             value = getattr(self, name)
             updates[name] = value if value.is_absolute() else root / value

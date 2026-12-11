@@ -53,6 +53,7 @@ SYSTEM_NAMES = (
     "BM25",
     "BM25+RM3",
     "Query2doc",
+    "Query2doc-Dense-Jina",
     "CSQE",
     "ADORE",
     "MuGI",
@@ -331,6 +332,11 @@ def run_evaluation(
     if missing:
         raise ValueError(f"Systems missing from registry: {sorted(missing)}")
     common_reranker = reranker or JinaReranker(config)
+    queries = [group.query for group in benchmark.groups]
+    for name in system_names:
+        validator = getattr(registry[name], "validate_queries", None)
+        if callable(validator):
+            validator(queries)
     _initialize_components(registry, system_names, common_reranker)
 
     if run_dir is None:
@@ -416,6 +422,13 @@ def run_evaluation(
         "qrels": config.qrels_path,
         "benchmark_manifest": config.benchmark_manifest_path,
     }
+    query2doc_dense_source = None
+    if "Query2doc-Dense-Jina" in system_names:
+        query2doc_dense_source = getattr(
+            registry["Query2doc-Dense-Jina"], "source_artifact_manifest", None
+        )
+        if not isinstance(query2doc_dense_source, dict):
+            raise RuntimeError("Query2doc-Dense-Jina did not load its source artifact")
     adore_call_records = []
     if "ADORE" in registry:
         adore_call_records = sorted(
@@ -512,6 +525,39 @@ def run_evaluation(
                     "enable_thinking": config.query2doc_enable_thinking,
                     "reasoning_format": config.query2doc_reasoning_format,
                 },
+            },
+            "query2doc_dense_jina": {
+                "paper": "https://aclanthology.org/2023.emnlp-main.585/",
+                "paired_system": "Query2doc",
+                "source_generation_artifact": query2doc_dense_source,
+                "backend": "shared-dense-jina-faiss",
+                "integration": "original-query[SEP]accepted-pseudo-document",
+                "query_repetitions_for_dense": False,
+                "embedding_averaging": False,
+                "new_llm_calls": 0,
+                "prompt_sha256": query2doc_prompt_sha256(),
+                "num_pseudo_documents": config.query2doc_num_pseudo_documents,
+                "generation": {
+                    "max_tokens": config.query2doc_max_tokens,
+                    "temperature": config.query2doc_temperature,
+                    "top_p": config.query2doc_top_p,
+                    "top_k": config.query2doc_top_k,
+                    "min_p": config.query2doc_min_p,
+                    "presence_penalty": config.query2doc_presence_penalty,
+                    "repetition_penalty": config.query2doc_repetition_penalty,
+                    "dry_multiplier": config.query2doc_dry_multiplier,
+                    "dry_base": config.query2doc_dry_base,
+                    "dry_allowed_length": config.query2doc_dry_allowed_length,
+                    "seed": config.query2doc_seed,
+                    "enable_thinking": config.query2doc_enable_thinking,
+                    "reasoning_format": config.query2doc_reasoning_format,
+                },
+                "adaptations": [
+                    "accepted Query2doc BM25 pseudo-documents reused without new LLM calls",
+                    "original query and pseudo-document joined with [SEP] and encoded once",
+                    "shared Dense-Jina encoder and existing FAISS index replace only the BM25 backend",
+                    "common canonical-ID validation, Jina reranker and scorer retained",
+                ],
             },
             "csqe": {
                 "paper": "https://aclanthology.org/2024.eacl-short.34/",

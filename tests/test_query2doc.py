@@ -172,6 +172,22 @@ def test_adapter_searches_shared_bm25_with_expanded_query(tmp_path: Path) -> Non
     assert searches == [
         ("запрос запрос запрос запрос запрос pseudo document", 60)
     ]
+    assert retriever.last_trace == {
+        "original_query": "запрос",
+        "pseudo_documents": ["pseudo document"],
+        "call_identities": [
+            {
+                "query": "запрос",
+                "step": "generation",
+                "role": "query2doc",
+                "call_index": 0,
+                "retry": 0,
+            }
+        ],
+        "seeds": [0],
+        "llm_calls": 1,
+        "expanded_query": "запрос запрос запрос запрос запрос pseudo document",
+    }
 
 
 def test_adapter_returns_at_most_sixty_ranked_ids(tmp_path: Path) -> None:

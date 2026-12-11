@@ -38,6 +38,11 @@ from retrieval_eval.query2doc import (
     LlamaCppQuery2docGenerator,
     Query2docSettings,
     expand_query,
+    query2doc_prompt_sha256,
+)
+from retrieval_eval.query2doc_dense import (
+    Query2docDenseRetriever,
+    Query2docDenseSettings,
 )
 
 
@@ -233,11 +238,27 @@ class Query2docRetriever(BM25Retriever):
         super().__init__(config, store)
         self.query2doc_config = query2doc_config
         self.generator = generator or LlamaCppQuery2docGenerator(query2doc_config)
+        self.last_trace = None
 
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
         self._initialize()
+        self.last_trace = {
+            "original_query": query,
+            "pseudo_documents": [],
+            "call_identities": [
+                {
+                    "query": query,
+                    "step": "generation",
+                    "role": "query2doc",
+                    "call_index": 0,
+                    "retry": 0,
+                }
+            ],
+            "seeds": [self.query2doc_config.seed],
+            "llm_calls": 1,
+        }
         pseudo_documents = self.generator.generate(query)
         if len(pseudo_documents) != self.query2doc_config.num_pseudo_documents:
             raise ValueError("Query2doc generator returned an unexpected document count")
@@ -245,6 +266,9 @@ class Query2docRetriever(BM25Retriever):
             query,
             pseudo_documents,
             self.query2doc_config.query_repetitions,
+        )
+        self.last_trace.update(
+            {"pseudo_documents": list(pseudo_documents), "expanded_query": expanded_query}
         )
         limit = min(top_k, 60)
         hits = self.searcher.search(expanded_query, k=limit)
@@ -873,6 +897,17 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         ),
         store,
     )
+    query2doc_dense = Query2docDenseRetriever(
+        dense,
+        Query2docDenseSettings(
+            source_run_dir=config.query2doc_dense_source_run_dir,
+            query2doc_config=query2doc.query2doc_config,
+            prompt_sha256=query2doc_prompt_sha256(),
+            llm_artifact_path=config.llm_artifact_path,
+            llm_artifact_size_bytes=config.llm_artifact_size_bytes,
+            llm_artifact_sha256=config.llm_artifact_sha256,
+        ),
+    )
     hyde = HyDERetriever(
         dense,
         HyDESettings(
@@ -895,6 +930,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         "BM25": bm25,
         "BM25+RM3": bm25_rm3,
         "Query2doc": query2doc,
+        "Query2doc-Dense-Jina": query2doc_dense,
         "CSQE": csqe,
         "ADORE": adore,
         "MuGI": mugi,

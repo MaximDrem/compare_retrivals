@@ -37,6 +37,7 @@ query2doc_dry_allowed_length: 2
 query2doc_seed: 0
 query2doc_enable_thinking: false
 query2doc_reasoning_format: deepseek
+query2doc_dense_source_run_dir: var/benchmark/final/evaluation/retrieval/query2doc_paired_30
 mugi_endpoint: http://127.0.0.1:8070/v1/chat/completions
 mugi_model: qwen36-35b
 mugi_timeout_seconds: 120
