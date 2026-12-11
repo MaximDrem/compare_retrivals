@@ -33,7 +33,11 @@ from retrieval_eval.mugi import (
     LlamaCppMuGIGenerator,
     MuGISettings,
     integrate_query,
+    mugi_call_identities,
+    mugi_prompt_sha256,
+    validate_mugi_model_artifact,
 )
+from retrieval_eval.mugi_dense import MuGIDenseJinaRetriever, MuGIDenseSettings
 from retrieval_eval.query2doc import (
     LlamaCppQuery2docGenerator,
     Query2docSettings,
@@ -608,12 +612,18 @@ class MuGIRetriever(BM25Retriever):
         super().__init__(config, store)
         self.mugi_config = mugi_config
         self.generator = generator or LlamaCppMuGIGenerator(mugi_config)
+        self.last_trace = None
 
-    def retrieve(self, query: str, top_k: int) -> list[str]:
+    def initialize(self) -> None:
+        validate_mugi_model_artifact(self.mugi_config)
+        self._initialize()
+
+    def retrieve_with_references(
+        self, query: str, pseudo_references: Sequence[str], top_k: int
+    ) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
         self._initialize()
-        pseudo_references = self.generator.generate(query)
         if len(pseudo_references) != self.mugi_config.num_pseudo_references:
             raise ValueError("MuGI generator returned an unexpected reference count")
         expanded_query = integrate_query(
@@ -624,6 +634,36 @@ class MuGIRetriever(BM25Retriever):
         limit = min(top_k, 60)
         hits = self.searcher.search(expanded_query, k=limit)
         return self._rank_hits(hits, limit)
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        if top_k < 1:
+            raise ValueError("top_k must be positive")
+        self._initialize()
+        self.last_trace = {
+            "original_query": query,
+            "pseudo_references": [],
+            "call_identities": mugi_call_identities(
+                query, self.mugi_config.num_pseudo_references
+            ),
+            "seeds": [
+                self.mugi_config.seed + reference_index
+                for reference_index in range(self.mugi_config.num_pseudo_references)
+            ],
+            "llm_calls": self.mugi_config.num_pseudo_references,
+        }
+        pseudo_references = self.generator.generate(query)
+        result = self.retrieve_with_references(query, pseudo_references, top_k)
+        self.last_trace.update(
+            {
+                "pseudo_references": list(pseudo_references),
+                "expanded_query": integrate_query(
+                    query,
+                    pseudo_references,
+                    self.mugi_config.repetition_beta,
+                ),
+            }
+        )
+        return result
 
 
 class DenseJinaRetriever:
@@ -686,6 +726,26 @@ class DenseJinaRetriever:
             raise ValueError("Dense-Jina encoder returned an unexpected embedding shape")
         if not np.isfinite(embedding).all():
             raise ValueError("Dense-Jina encoder returned non-finite embeddings")
+        return embedding
+
+    def document_embeddings(self, chunk_ids: Sequence[str]) -> np.ndarray:
+        if isinstance(chunk_ids, (str, bytes)) or not isinstance(chunk_ids, Sequence):
+            raise TypeError("Dense-Jina chunk IDs must be a sequence of strings")
+        self._initialize()
+        positions = {chunk.id: index for index, chunk in enumerate(self.store.chunks)}
+        unknown = [chunk_id for chunk_id in chunk_ids if chunk_id not in positions]
+        if unknown:
+            raise ValueError(f"Unknown Dense-Jina chunk IDs: {unknown[:5]}")
+        if not chunk_ids:
+            return np.empty((0, self.index.d), dtype="float32")
+        embedding = np.asarray(
+            [self.index.reconstruct(positions[chunk_id]) for chunk_id in chunk_ids],
+            dtype="float32",
+        )
+        if embedding.shape != (len(chunk_ids), self.index.d):
+            raise ValueError("Dense-Jina document embeddings have an unexpected shape")
+        if not np.isfinite(embedding).all():
+            raise ValueError("Dense-Jina document embeddings contain non-finite values")
         return embedding
 
     def search_embedding(self, embedding: np.ndarray, top_k: int) -> list[str]:
@@ -883,6 +943,9 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             repetition_penalty=config.mugi_repetition_penalty,
             seed=config.mugi_seed,
             enable_thinking=config.mugi_enable_thinking,
+            llm_artifact_path=config.llm_artifact_path,
+            llm_artifact_size_bytes=config.llm_artifact_size_bytes,
+            llm_artifact_sha256=config.llm_artifact_sha256,
         ),
         store,
     )
@@ -906,6 +969,17 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             llm_artifact_path=config.llm_artifact_path,
             llm_artifact_size_bytes=config.llm_artifact_size_bytes,
             llm_artifact_sha256=config.llm_artifact_sha256,
+        ),
+    )
+    mugi_dense = MuGIDenseJinaRetriever(
+        dense,
+        store,
+        MuGIDenseSettings(
+            source_run_dir=config.mugi_dense_source_run_dir,
+            mugi_config=mugi.mugi_config,
+            prompt_sha256=mugi_prompt_sha256(),
+            calibration_alpha=config.mugi_dense_calibration_alpha,
+            reciprocal_k=config.mugi_dense_reciprocal_k,
         ),
     )
     hyde = HyDERetriever(
@@ -934,6 +1008,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         "CSQE": csqe,
         "ADORE": adore,
         "MuGI": mugi,
+        "MuGI-Dense-Jina": mugi_dense,
         "Dense-Jina": dense,
         "HyDE": hyde,
         "B1W": B1WRetriever(bm25, dense, config.rrf_k),

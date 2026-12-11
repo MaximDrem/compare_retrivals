@@ -39,6 +39,10 @@ from retrieval_eval.io import (
 )
 from retrieval_eval.metrics import macro_metrics, score_ranking
 from retrieval_eval.mugi import mugi_prompt_sha256
+from retrieval_eval.mugi_dense import (
+    MUGI_DENSE_INTEGRATION,
+    MUGI_OFFICIAL_CODE_REVISION,
+)
 from retrieval_eval.query2doc import (
     QUERY2DOC_FEW_SHOT_EXAMPLES,
     QUERY2DOC_FEW_SHOT_SOURCE,
@@ -57,6 +61,7 @@ SYSTEM_NAMES = (
     "CSQE",
     "ADORE",
     "MuGI",
+    "MuGI-Dense-Jina",
     "Dense-Jina",
     "HyDE",
     "B1W",
@@ -429,6 +434,13 @@ def run_evaluation(
         )
         if not isinstance(query2doc_dense_source, dict):
             raise RuntimeError("Query2doc-Dense-Jina did not load its source artifact")
+    mugi_dense_source = None
+    if "MuGI-Dense-Jina" in system_names:
+        mugi_dense_source = getattr(
+            registry["MuGI-Dense-Jina"], "source_artifact_manifest", None
+        )
+        if not isinstance(mugi_dense_source, dict):
+            raise RuntimeError("MuGI-Dense-Jina did not load its source artifact")
     adore_call_records = []
     if "ADORE" in registry:
         adore_call_records = sorted(
@@ -716,6 +728,60 @@ def run_evaluation(
                     "seed": config.mugi_seed,
                     "enable_thinking": config.mugi_enable_thinking,
                 },
+            },
+            "mugi_dense_jina": {
+                "paper": "https://aclanthology.org/2024.findings-emnlp.103/",
+                "paper_sections": ["3.2.2", "3.3", "4.1"],
+                "code": "https://github.com/lezhang7/Retrieval_MuGI",
+                "official_code_revision": MUGI_OFFICIAL_CODE_REVISION,
+                "reproduction_status": "native-dense-pipeline-with-dense-jina-adaptation",
+                "paired_system": "MuGI",
+                "source_generation_artifact": mugi_dense_source,
+                "backend": "shared-dense-jina-faiss-only",
+                "integration": "contextual-feature-pool-with-dense-reciprocal-negative-calibration",
+                "formula": MUGI_DENSE_INTEGRATION,
+                "contextual_input": "concat(original-query,individual-accepted-pseudo-reference)",
+                "generated_reference_pooling": "arithmetic-mean-no-post-normalization",
+                "baseline_feedback_ranking": "original-query-dense-jina-full-faiss",
+                "initial_mugi_ranking": "context-pooled-query-full-faiss",
+                "positive_feedback": "all-generated-references-plus-dense-k-reciprocal-documents",
+                "negative_feedback": "last-n-original-query-dense-jina-documents",
+                "calibration_alpha": config.mugi_dense_calibration_alpha,
+                "reciprocal_k": config.mugi_dense_reciprocal_k,
+                "candidate_pool": "full-existing-faiss-index",
+                "final_search_scope": "full-existing-faiss-index",
+                "candidate_k": config.candidate_k,
+                "dense_model": config.dense_model,
+                "dense_revision": config.dense_revision,
+                "faiss_metric": "inner-product",
+                "bm25_used": False,
+                "sparse_backend_calls": 0,
+                "new_llm_calls": 0,
+                "prompt_sha256": mugi_prompt_sha256(),
+                "num_pseudo_references": config.mugi_num_pseudo_references,
+                "generation": {
+                    "n_per_request": 1,
+                    "seed_strategy": "seed + reference_index",
+                    "max_tokens": config.mugi_max_tokens,
+                    "temperature": config.mugi_temperature,
+                    "top_p": config.mugi_top_p,
+                    "top_k": config.mugi_top_k,
+                    "min_p": config.mugi_min_p,
+                    "presence_penalty": config.mugi_presence_penalty,
+                    "repetition_penalty": config.mugi_repetition_penalty,
+                    "seed": config.mugi_seed,
+                    "enable_thinking": config.mugi_enable_thinking,
+                },
+                "adaptations": [
+                    "original dense bi-encoder replaced by configured Dense-Jina at its immutable revision",
+                    "accepted MuGI BM25 pseudo-references reused with zero new LLM calls; the BM25 backend itself is not used",
+                    "each original-query/pseudo-reference pair is encoded separately and context-pooled; the BM25 expanded query is never embedded or used for retrieval",
+                    "original-query Dense-Jina full-FAISS ranking replaces the sparse feedback ranking for dense-only reciprocal and negative calibration",
+                    "reference top-100 retrieval depths are capped by the common candidate_k=60 contract",
+                    "calibrated embedding performs a final full-existing-FAISS search and can retrieve new canonical chunk IDs",
+                    "existing FAISS document vectors are reconstructed for negative feedback",
+                    "common canonical-ID validation, Jina reranker and scorer retained",
+                ],
             },
             "hyde": {
                 "paper": "https://aclanthology.org/2023.acl-long.99/",

@@ -160,6 +160,23 @@ def test_adapter_searches_shared_bm25_with_integrated_query(tmp_path: Path) -> N
 
     assert retriever.retrieve("запрос", 60) == ["c01", "c00"]
     assert searches == [(integrate_query("запрос", references, 4), 60)]
+    assert retriever.last_trace == {
+        "original_query": "запрос",
+        "pseudo_references": references,
+        "call_identities": [
+            {
+                "query": "запрос",
+                "step": "generation",
+                "role": "mugi",
+                "call_index": index,
+                "retry": 0,
+            }
+            for index in range(5)
+        ],
+        "seeds": [0, 1, 2, 3, 4],
+        "llm_calls": 5,
+        "expanded_query": integrate_query("запрос", references, 4),
+    }
 
 
 def test_adapter_returns_at_most_sixty_ranked_ids(tmp_path: Path) -> None:

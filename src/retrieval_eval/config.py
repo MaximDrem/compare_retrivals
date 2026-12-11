@@ -65,6 +65,11 @@ class EvalConfig(BaseModel):
     mugi_repetition_penalty: float = Field(default=1.0, gt=0)
     mugi_seed: int = Field(default=0, ge=0)
     mugi_enable_thinking: bool = False
+    mugi_dense_source_run_dir: Path = Path(
+        "var/benchmark/final/evaluation/retrieval/mugi_paired_30"
+    )
+    mugi_dense_calibration_alpha: float = Field(default=0.2, ge=0)
+    mugi_dense_reciprocal_k: int = Field(default=4, ge=1)
     hyde_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
     hyde_model: str = "qwen36-35b"
     hyde_timeout_seconds: float = Field(default=120.0, gt=0)
@@ -141,6 +146,7 @@ class EvalConfig(BaseModel):
             "benchmark_manifest_path",
             "output_dir",
             "query2doc_dense_source_run_dir",
+            "mugi_dense_source_run_dir",
         ):
             value = getattr(self, name)
             updates[name] = value if value.is_absolute() else root / value

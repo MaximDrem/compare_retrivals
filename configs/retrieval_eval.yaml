@@ -52,6 +52,9 @@ mugi_presence_penalty: 1.5
 mugi_repetition_penalty: 1.0
 mugi_seed: 0
 mugi_enable_thinking: false
+mugi_dense_source_run_dir: var/benchmark/final/evaluation/retrieval/mugi_paired_30
+mugi_dense_calibration_alpha: 0.2
+mugi_dense_reciprocal_k: 4
 hyde_endpoint: http://127.0.0.1:8070/v1/chat/completions
 hyde_model: qwen36-35b
 hyde_timeout_seconds: 120

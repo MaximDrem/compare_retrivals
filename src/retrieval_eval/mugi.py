@@ -3,9 +3,12 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Sequence
 
 import requests
+
+from retrieval_eval.io import file_sha256
 
 
 MUGI_SYSTEM_PROMPT = (
@@ -38,6 +41,9 @@ class MuGISettings:
     repetition_penalty: float = 1.0
     seed: int = 0
     enable_thinking: bool = False
+    llm_artifact_path: str | None = None
+    llm_artifact_size_bytes: int | None = None
+    llm_artifact_sha256: str | None = None
 
 
 def build_mugi_messages(query: str) -> list[dict[str, str]]:
@@ -80,6 +86,56 @@ def mugi_prompt_sha256() -> str:
     }
     serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return hashlib.sha256(serialized).hexdigest()
+
+
+def mugi_generation_configuration(config: MuGISettings) -> dict:
+    return {
+        "n_per_request": 1,
+        "seed_strategy": "seed + reference_index",
+        "max_tokens": config.max_tokens,
+        "temperature": config.temperature,
+        "top_p": config.top_p,
+        "top_k": config.top_k,
+        "min_p": config.min_p,
+        "presence_penalty": config.presence_penalty,
+        "repetition_penalty": config.repetition_penalty,
+        "seed": config.seed,
+        "enable_thinking": config.enable_thinking,
+    }
+
+
+def mugi_call_identities(query: str, count: int) -> list[dict]:
+    return [
+        {
+            "query": query,
+            "step": "generation",
+            "role": "mugi",
+            "call_index": reference_index,
+            "retry": 0,
+        }
+        for reference_index in range(count)
+    ]
+
+
+def validate_mugi_model_artifact(config: MuGISettings) -> None:
+    path_value = config.llm_artifact_path
+    expected_size = config.llm_artifact_size_bytes
+    expected_hash = config.llm_artifact_sha256
+    if not path_value or expected_size is None or not expected_hash:
+        raise ValueError("MuGI requires a fixed LLM artifact fingerprint")
+    path = Path(path_value)
+    if not path.is_file():
+        raise FileNotFoundError(f"Configured LLM artifact not found: {path}")
+    actual_size = path.stat().st_size
+    if actual_size != expected_size:
+        raise ValueError(
+            f"LLM artifact size mismatch: expected {expected_size}, got {actual_size}"
+        )
+    actual_hash = file_sha256(path)
+    if actual_hash != expected_hash:
+        raise ValueError(
+            f"LLM artifact SHA-256 mismatch: expected {expected_hash}, got {actual_hash}"
+        )
 
 
 class LlamaCppMuGIGenerator:
