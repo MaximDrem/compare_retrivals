@@ -5,9 +5,12 @@ import json
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 from typing import Sequence
 
 import requests
+
+from retrieval_eval.io import file_sha256
 
 
 KEQE_SYSTEM_PROMPT = "Ты — полезный помощник."
@@ -72,6 +75,49 @@ class CSQESettings:
     repetition_penalty: float = 1.0
     seed: int = 0
     enable_thinking: bool = False
+    llm_artifact_path: str | None = None
+    llm_artifact_size_bytes: int | None = None
+    llm_artifact_sha256: str | None = None
+
+
+def csqe_call_identities(query: str) -> list[dict]:
+    return [
+        {
+            "query": query,
+            "step": "KEQE",
+            "role": "keqe",
+            "call_index": 0,
+            "retry": 0,
+        },
+        {
+            "query": query,
+            "step": "corpus_extraction",
+            "role": "csqe",
+            "call_index": 1,
+            "retry": 0,
+        },
+    ]
+
+
+def validate_csqe_model_artifact(config: CSQESettings) -> None:
+    path_value = config.llm_artifact_path
+    expected_size = config.llm_artifact_size_bytes
+    expected_hash = config.llm_artifact_sha256
+    if not path_value or expected_size is None or not expected_hash:
+        raise ValueError("CSQE requires a fixed LLM artifact fingerprint")
+    path = Path(path_value)
+    if not path.is_file():
+        raise FileNotFoundError(f"Configured LLM artifact not found: {path}")
+    actual_size = path.stat().st_size
+    if actual_size != expected_size:
+        raise ValueError(
+            f"LLM artifact size mismatch: expected {expected_size}, got {actual_size}"
+        )
+    actual_hash = file_sha256(path)
+    if actual_hash != expected_hash:
+        raise ValueError(
+            f"LLM artifact SHA-256 mismatch: expected {expected_hash}, got {actual_hash}"
+        )
 
 
 @lru_cache(maxsize=1)

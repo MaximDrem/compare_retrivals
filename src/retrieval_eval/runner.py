@@ -29,6 +29,7 @@ from retrieval_eval.csqe import (
     CSQE_ONE_SHOT_SOURCE,
     csqe_prompt_sha256,
 )
+from retrieval_eval.csqe_dense import CSQE_DENSE_INTEGRATION
 from retrieval_eval.dataset import load_benchmark
 from retrieval_eval.hyde import hyde_prompt_sha256
 from retrieval_eval.io import (
@@ -59,6 +60,7 @@ SYSTEM_NAMES = (
     "Query2doc",
     "Query2doc-Dense-Jina",
     "CSQE",
+    "CSQE-Dense-Jina",
     "ADORE",
     "MuGI",
     "MuGI-Dense-Jina",
@@ -435,6 +437,13 @@ def run_evaluation(
         )
         if not isinstance(query2doc_dense_source, dict):
             raise RuntimeError("Query2doc-Dense-Jina did not load its source artifact")
+    csqe_dense_source = None
+    if "CSQE-Dense-Jina" in system_names:
+        csqe_dense_source = getattr(
+            registry["CSQE-Dense-Jina"], "source_artifact_manifest", None
+        )
+        if not isinstance(csqe_dense_source, dict):
+            raise RuntimeError("CSQE-Dense-Jina did not load its source artifact")
     mugi_dense_source = None
     if "MuGI-Dense-Jina" in system_names:
         mugi_dense_source = getattr(
@@ -624,6 +633,54 @@ def run_evaluation(
                     "seed": config.csqe_seed,
                     "enable_thinking": config.csqe_enable_thinking,
                 },
+            },
+            "csqe_dense_jina": {
+                "paper": "https://aclanthology.org/2024.eacl-short.34/",
+                "paper_sections": ["4.2"],
+                "code": "https://github.com/Yibin-Lei/CSQE",
+                "reproduction_status": "dense-backend-adaptation-not-exact-reproduction",
+                "paired_system": "CSQE",
+                "source_generation_artifact": csqe_dense_source,
+                "backend": {
+                    "initial": "shared-lucene-bm25",
+                    "final": "shared-dense-jina-faiss",
+                },
+                "initial_depth": config.csqe_initial_k,
+                "initial_document_ids_match_paired_run": True,
+                "integration": CSQE_DENSE_INTEGRATION,
+                "separate_query_and_expansion_encoding": True,
+                "embedding_aggregation": "unweighted-arithmetic-mean",
+                "post_aggregation_normalization": False,
+                "bm25_expanded_query_encoded": False,
+                "candidate_pool": "full-existing-faiss-index",
+                "candidate_k": config.candidate_k,
+                "dense_model": config.dense_model,
+                "dense_revision": config.dense_revision,
+                "faiss_metric": "inner-product",
+                "new_llm_calls": 0,
+                "prompt_sha256": csqe_prompt_sha256(),
+                "generation": {
+                    "request_count": 2,
+                    "n_per_request": config.csqe_num_expansions_per_type,
+                    "seed_strategy": "seed for KEQE; seed + 1 for corpus extraction",
+                    "max_tokens": config.csqe_max_tokens,
+                    "temperature": config.csqe_temperature,
+                    "top_p": config.csqe_top_p,
+                    "top_k": config.csqe_top_k,
+                    "min_p": config.csqe_min_p,
+                    "presence_penalty": config.csqe_presence_penalty,
+                    "repetition_penalty": config.csqe_repetition_penalty,
+                    "seed": config.csqe_seed,
+                    "enable_thinking": config.csqe_enable_thinking,
+                },
+                "adaptations": [
+                    "accepted CSQE BM25 expansions reused without new LLM calls",
+                    "current shared BM25 top-k initial IDs are checked against the paired run",
+                    "original Contriever replaced by configured Dense-Jina at its immutable revision",
+                    "original query, KEQE responses and extracted corpus expansions encoded separately and averaged without weights",
+                    "BM25 concatenated expanded query is not used as dense encoder input",
+                    "common canonical-ID validation, Jina reranker and scorer retained",
+                ],
             },
             "adore": {
                 "paper": "https://arxiv.org/abs/2606.13905",

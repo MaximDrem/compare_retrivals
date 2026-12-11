@@ -22,7 +22,16 @@ from retrieval_eval.adore import (
     build_adore_query,
 )
 from retrieval_eval.config import EvalConfig
-from retrieval_eval.csqe import CSQESettings, LlamaCppCSQEGenerator, build_expanded_query
+from retrieval_eval.csqe import (
+    CSQESettings,
+    LlamaCppCSQEGenerator,
+    build_expanded_query,
+    csqe_call_identities,
+    csqe_prompt_sha256,
+    extract_key_sentences,
+    validate_csqe_model_artifact,
+)
+from retrieval_eval.csqe_dense import CSQEDenseJinaRetriever, CSQEDenseSettings
 from retrieval_eval.io import corpus_sha256, write_json
 from retrieval_eval.hyde import (
     HyDESettings,
@@ -291,21 +300,47 @@ class CSQERetriever(BM25Retriever):
         super().__init__(config, store)
         self.csqe_config = csqe_config
         self.generator = generator or LlamaCppCSQEGenerator(csqe_config)
+        self.last_trace = None
+
+    def initialize(self) -> None:
+        validate_csqe_model_artifact(self.csqe_config)
+        self._initialize()
 
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
         self._initialize()
+        self.last_trace = {
+            "original_query": query,
+            "initial_chunk_ids": [],
+            "keqe_responses": [],
+            "csqe_responses": [],
+            "corpus_expansions": [],
+            "call_identities": csqe_call_identities(query),
+            "seeds": [self.csqe_config.seed, self.csqe_config.seed + 1],
+            "llm_calls": 2,
+        }
         initial_hits = self.searcher.search(query, k=self.csqe_config.initial_k)
         initial_ids = self._rank_hits(initial_hits, self.csqe_config.initial_k)
         if not initial_ids:
             raise ValueError("CSQE initial retrieval returned no documents")
+        self.last_trace["initial_chunk_ids"] = initial_ids
         documents = [self.store.get_by_id(chunk_id).text for chunk_id in initial_ids]
         keqe_responses, csqe_responses = self.generator.generate(query, documents)
         expected_count = self.csqe_config.num_expansions_per_type
         if len(keqe_responses) != expected_count or len(csqe_responses) != expected_count:
             raise ValueError("CSQE generator returned an unexpected expansion count")
         expanded_query = build_expanded_query(query, keqe_responses, csqe_responses)
+        self.last_trace.update(
+            {
+                "keqe_responses": list(keqe_responses),
+                "csqe_responses": list(csqe_responses),
+                "corpus_expansions": [
+                    extract_key_sentences(response) for response in csqe_responses
+                ],
+                "expanded_query": expanded_query,
+            }
+        )
         limit = min(top_k, 60)
         hits = self.searcher.search(expanded_query, k=limit)
         return self._rank_hits(hits, limit)
@@ -895,6 +930,9 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             repetition_penalty=config.csqe_repetition_penalty,
             seed=config.csqe_seed,
             enable_thinking=config.csqe_enable_thinking,
+            llm_artifact_path=config.llm_artifact_path,
+            llm_artifact_size_bytes=config.llm_artifact_size_bytes,
+            llm_artifact_sha256=config.llm_artifact_sha256,
         ),
         store,
     )
@@ -972,6 +1010,15 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             llm_artifact_sha256=config.llm_artifact_sha256,
         ),
     )
+    csqe_dense = CSQEDenseJinaRetriever(
+        bm25,
+        dense,
+        CSQEDenseSettings(
+            source_run_dir=config.csqe_dense_source_run_dir,
+            csqe_config=csqe.csqe_config,
+            prompt_sha256=csqe_prompt_sha256(),
+        ),
+    )
     mugi_dense = MuGIDenseJinaRetriever(
         dense,
         store,
@@ -1017,6 +1064,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         "Query2doc": query2doc,
         "Query2doc-Dense-Jina": query2doc_dense,
         "CSQE": csqe,
+        "CSQE-Dense-Jina": csqe_dense,
         "ADORE": adore,
         "MuGI": mugi,
         "MuGI-Dense-Jina": mugi_dense,

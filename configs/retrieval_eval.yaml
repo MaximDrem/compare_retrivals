@@ -86,6 +86,7 @@ csqe_presence_penalty: 1.5
 csqe_repetition_penalty: 1.0
 csqe_seed: 0
 csqe_enable_thinking: false
+csqe_dense_source_run_dir: var/benchmark/final/evaluation/retrieval/csqe_paired_32
 adore_endpoint: http://127.0.0.1:8070/v1/chat/completions
 adore_model: qwen36-35b
 adore_timeout_seconds: 120

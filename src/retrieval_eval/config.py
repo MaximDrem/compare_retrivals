@@ -105,6 +105,9 @@ class EvalConfig(BaseModel):
     csqe_repetition_penalty: float = Field(default=1.0, gt=0)
     csqe_seed: int = Field(default=0, ge=0)
     csqe_enable_thinking: bool = False
+    csqe_dense_source_run_dir: Path = Path(
+        "var/benchmark/final/evaluation/retrieval/csqe_paired_32"
+    )
     adore_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
     adore_model: str = "qwen36-35b"
     adore_timeout_seconds: float = Field(default=120.0, gt=0)
@@ -155,6 +158,7 @@ class EvalConfig(BaseModel):
             "mugi_dense_source_run_dir",
             "mugi_hybrid_bm25_source_run_dir",
             "mugi_hybrid_dense_source_run_dir",
+            "csqe_dense_source_run_dir",
         ):
             value = getattr(self, name)
             updates[name] = value if value.is_absolute() else root / value

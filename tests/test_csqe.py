@@ -20,6 +20,7 @@ from retrieval_eval.csqe import (
     build_csqe_messages,
     build_expanded_query,
     build_keqe_messages,
+    csqe_call_identities,
     csqe_prompt_sha256,
     extract_key_sentences,
     truncate_document,
@@ -252,6 +253,17 @@ def test_adapter_runs_initial_then_final_shared_bm25_retrieval(tmp_path: Path) -
         "Запрос", ["KEQE ONE", "KEQE TWO"], ['"CORPUS ONE"', '"CORPUS TWO"']
     )
     assert searches == [("Запрос", 10), (expected_query, 60)]
+    assert retriever.last_trace == {
+        "original_query": "Запрос",
+        "initial_chunk_ids": [chunk.id for chunk in chunks[:10]],
+        "keqe_responses": ["KEQE ONE", "KEQE TWO"],
+        "csqe_responses": ['"CORPUS ONE"', '"CORPUS TWO"'],
+        "corpus_expansions": ["CORPUS ONE", "CORPUS TWO"],
+        "call_identities": csqe_call_identities("Запрос"),
+        "seeds": [0, 1],
+        "llm_calls": 2,
+        "expanded_query": expected_query,
+    }
 
 
 def test_adapter_returns_at_most_sixty_ranked_ids(tmp_path: Path) -> None:
@@ -315,9 +327,10 @@ def test_csqe_uses_shared_index_settings_without_qrels(benchmark_config) -> None
     assert not hasattr(csqe.csqe_config, "qrels_path")
 
 
-def test_only_one_csqe_system_is_registered() -> None:
-    assert sum(name.startswith("CSQE") for name in SYSTEM_NAMES) == 1
+def test_csqe_systems_are_registered() -> None:
     assert "CSQE" in SYSTEM_NAMES
+    assert "CSQE-Dense-Jina" in SYSTEM_NAMES
+    assert sum(name.startswith("CSQE") for name in SYSTEM_NAMES) == 2
 
 
 def test_csqe_target_only_smoke_and_manifest(benchmark_config, tmp_path: Path) -> None:
