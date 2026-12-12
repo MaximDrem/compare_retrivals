@@ -31,6 +31,15 @@ from retrieval_eval.ar1 import (
     ar1_prompt_sha256,
     ar1_schema_sha256,
 )
+from retrieval_eval.ar1_qa import (
+    AR1_QA_ACTION_SCHEMA,
+    AR1_QA_FINISH_ACTION_SCHEMA,
+    AR1_QA_PROMPT_CONFIGURATION,
+    AR1_QA_SUFFICIENCY_SCHEMA,
+    ar1_qa_prompt_manifest,
+    ar1_qa_prompt_sha256,
+    ar1_qa_schema_sha256,
+)
 from retrieval_eval.config import EvalConfig
 from retrieval_eval.csqe import (
     CSQE_ONE_SHOT_SOURCE,
@@ -76,6 +85,7 @@ SYSTEM_NAMES = (
     "HyDE",
     "B1W",
     "AR-1",
+    "AR-1-QA",
 )
 METRIC_NAMES = ("Final_Recall@60", "Recall@10", "nDCG@10", "Hit@10")
 
@@ -446,7 +456,7 @@ def run_evaluation(
                 raise RuntimeError("Internal per-query artifact order mismatch")
             joined.append({**metrics_row, **trace_row})
         system_summaries[name] = _system_summary(joined)
-        if name == "AR-1":
+        if name in {"AR-1", "AR-1-QA"}:
             diagnostic_rows = [
                 row.get("retriever_trace")
                 for row in joined
@@ -553,6 +563,39 @@ def run_evaluation(
                     }
                 ),
             }
+            if name == "AR-1-QA":
+                diagnostics["qa"] = {
+                    "rounds": _distribution(
+                        [float(row.get("qa_rounds", 0)) for row in diagnostic_rows]
+                    ),
+                    "llm_calls": _distribution(
+                        [float(row.get("qa_llm_calls", 0)) for row in diagnostic_rows]
+                    ),
+                    "retry_calls": _distribution(
+                        [float(row.get("qa_retry_count", 0)) for row in diagnostic_rows]
+                    ),
+                    "follow_ups": _distribution(
+                        [
+                            float(len(row.get("qa_follow_ups", [])))
+                            for row in diagnostic_rows
+                        ]
+                    ),
+                    "missing_facets": _distribution(
+                        [
+                            float(
+                                sum(
+                                    len(assessment.get("missing_facets", []))
+                                    for assessment in row.get("qa_assessments", [])
+                                )
+                            )
+                            for row in diagnostic_rows
+                        ]
+                    ),
+                    "sufficient_finishes": stop_reasons.get(
+                        "qa_sufficient_finish", 0
+                    ),
+                    "round_budget_finishes": stop_reasons.get("qa_round_budget", 0),
+                }
             system_summaries[name]["diagnostics"] = diagnostics
     summary["systems"] = system_summaries
     write_json(metrics_path, summary)
@@ -616,6 +659,14 @@ def run_evaluation(
                 record, sort_keys=True, ensure_ascii=False
             ),
         )
+    ar1_qa_call_records = []
+    if "AR-1-QA" in system_names:
+        ar1_qa_call_records = sorted(
+            getattr(registry["AR-1-QA"], "call_records", []),
+            key=lambda record: json.dumps(
+                record, sort_keys=True, ensure_ascii=False
+            ),
+        )
     manifest = {
         "schema_version": 1,
         "run_id": destination.name,
@@ -656,6 +707,13 @@ def run_evaluation(
                 "name": config.ar1_model,
                 "endpoint": config.ar1_endpoint,
                 "timeout_seconds": config.ar1_timeout_seconds,
+                "quantization": "IQ4_XS",
+                "backend": "llama.cpp-chat-completions",
+            },
+            "ar1_qa": {
+                "name": config.ar1_qa_model,
+                "endpoint": config.ar1_qa_endpoint,
+                "timeout_seconds": config.ar1_qa_timeout_seconds,
                 "quantization": "IQ4_XS",
                 "backend": "llama.cpp-chat-completions",
             },
@@ -1050,6 +1108,141 @@ def run_evaluation(
                     "post-hoc selection diagnostics use qrels only in the common runner after retrieval and never enter model-facing payloads",
                     "Russian model-facing prompts and generated queries preserve identifiers and verbatim raw chunk text",
                     "deterministic per-decision seeds bind configured base seed to query/step/role/call/retry/chunk identity",
+                    "common candidate validation, Jina reranker, strict technical-failure scoring and common metrics are retained",
+                ],
+            },
+            "ar1_qa": {
+                "paper": "https://arxiv.org/abs/2210.03629",
+                "completeness_pattern": "https://arxiv.org/abs/2506.16988",
+                "reproduction_status": "react-inspired-retrieval-agent-with-external-qa-sufficiency-adaptation",
+                "prompt_configuration": AR1_QA_PROMPT_CONFIGURATION,
+                "prompt_selection": "single-fixed-primary-no-smoke-tuning",
+                "prompt_sha256": ar1_qa_prompt_sha256(),
+                "prompts": ar1_qa_prompt_manifest(),
+                "model_artifact": {
+                    "path": config.llm_artifact_path,
+                    "size_bytes": config.llm_artifact_size_bytes,
+                    "sha256": config.llm_artifact_sha256,
+                    "validation": "path-size-sha256-before-initialization",
+                },
+                "structured_output": {
+                    "response_format": "json_schema",
+                    "backend": "llama.cpp-json-schema",
+                    "strict": True,
+                    "action_schema_sha256": ar1_qa_schema_sha256(
+                        AR1_QA_ACTION_SCHEMA
+                    ),
+                    "finish_action_schema_sha256": ar1_qa_schema_sha256(
+                        AR1_QA_FINISH_ACTION_SCHEMA
+                    ),
+                    "qa_sufficiency_schema_sha256": ar1_qa_schema_sha256(
+                        AR1_QA_SUFFICIENCY_SCHEMA
+                    ),
+                    "invalid_response_retries": 1,
+                    "retry_identity_and_seed": "separate-retry-field",
+                    "raw_response_persisted_before_parsing": True,
+                    "repeated_invalid_response": "technical-failure",
+                },
+                "algorithm": {
+                    "agents": 1,
+                    "loop": ["Thought", "Action", "Observation", "QA sufficiency"],
+                    "actions": ["search", "finish"],
+                    "targeted_follow_up": True,
+                    "qa_agents": 1,
+                    "qa_role": "external-set-level-evidence-aspect-sufficiency",
+                    "qa_answer_generation": False,
+                    "qa_answer_correctness_evaluation": False,
+                    "qa_follow_up_execution": "shared-hybrid-search-then-agent-continues",
+                    "required_searches": None,
+                    "required_qa_follow_ups": None,
+                    "required_selected_chunks": None,
+                    "budget_exhaustion": "one-finalize-only-call-with-current-observed-chunks-then-qa",
+                    "finalize_only_actions": ["finish"],
+                },
+                "backend": {
+                    "sparse": "shared-lucene-bm25-russian-analyzer",
+                    "dense": "shared-dense-jina-faiss",
+                    "fusion": "existing-b1w-reciprocal-rank-fusion",
+                    "rrf_k": config.rrf_k,
+                    "per_search_depth": config.ar1_qa_per_search_depth,
+                    "backend_raw_hits": "pre-rrf-bm25-plus-dense-positions",
+                    "fused_candidate_positions": "post-rrf-positions",
+                    "internal_reranker": False,
+                    "common_jina_reranker": True,
+                    "common_scorer": True,
+                },
+                "safety_limits": {
+                    "max_episode_steps": config.ar1_qa_max_episode_steps,
+                    "max_searches": config.ar1_qa_max_searches,
+                    "max_qa_rounds": config.ar1_qa_max_qa_rounds,
+                    "backend_raw_hit_budget": config.ar1_qa_backend_raw_hit_budget,
+                    "backend_raw_hit_budget_unit": "pre-rrf-bm25-plus-dense-positions",
+                    "fused_candidate_budget": config.ar1_qa_fused_candidate_budget,
+                    "fused_candidate_budget_unit": "post-rrf-fused-positions",
+                },
+                "observations": {
+                    "canonical_chunk_ids": True,
+                    "raw_chunk_text": "full-unmodified",
+                    "numeric_retrieval_scores_exposed_to_llm": False,
+                    "read_tool": False,
+                    "history_preserved_within_episode": True,
+                    "qa_evidence_scope": "current-agent-selected-chunks-only",
+                    "qa_history": "all-prior-assessments-missing-facets-and-follow-ups",
+                },
+                "selection": {
+                    "source": "agent-observed-canonical-ids-only",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "duplicates": False,
+                    "agent_order_preserved_before_common_reranker": True,
+                    "automatic_discovered_backfill": False,
+                    "unknown_or_unobserved_ids": "rejected-and-recorded-in-trace",
+                    "qa_can_add_ids": False,
+                    "qa_can_replace_agent_selection": False,
+                },
+                "generation": {
+                    "agent_max_tokens": config.ar1_qa_max_tokens,
+                    "qa_max_tokens": config.ar1_qa_qa_max_tokens,
+                    "n_per_decision": config.ar1_qa_num_generations,
+                    "base_seed": config.ar1_qa_seed,
+                    "seed_strategy": "base-seed-plus-sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
+                    "call_identity_fields": [
+                        "query",
+                        "step",
+                        "role",
+                        "call_index",
+                        "retry",
+                        "chunk_id",
+                    ],
+                    "call_seeds": ar1_qa_call_records,
+                    "temperature": config.ar1_qa_temperature,
+                    "top_p": config.ar1_qa_top_p,
+                    "top_k": config.ar1_qa_top_k,
+                    "min_p": config.ar1_qa_min_p,
+                    "presence_penalty": config.ar1_qa_presence_penalty,
+                    "repeat_penalty": config.ar1_qa_repetition_penalty,
+                    "enable_thinking": config.ar1_qa_enable_thinking,
+                    "parse_retries": 1,
+                },
+                "qrels_used": False,
+                "diagnostics": {
+                    "selection_qrels_access": "runner-only-post-hoc-common-scorer",
+                    "per_query_artifact": "per_query_metrics.jsonl:ar1_selection",
+                    "qa_assessments_artifact": "traces.jsonl:retriever_trace.qa_assessments",
+                    "stop_reasons_artifact": "traces.jsonl:retriever_trace.stop_reason",
+                    "qa_call_and_retry_statistics": True,
+                },
+                "adaptations": [
+                    "ReAct supplies the single-agent Thought/Action/Observation loop and the completeness pattern supplies an external set-level QA sufficiency check",
+                    "agent and QA follow-up searches use the existing B1W BM25 and Dense-Jina hybrid with existing RRF at fixed per-search depth",
+                    "search observations and QA evidence contain canonical IDs and full raw chunk text with no separate read tool or numeric retrieval scores",
+                    "QA evaluates essential evidence aspects rather than generating an answer, judging answer correctness or requiring exhaustion of the discovered pool",
+                    "an insufficient QA assessment executes one targeted follow-up search and returns control to the same agent; a sufficient first assessment finishes without extra searches",
+                    "QA responses contain no chunk IDs and cannot add IDs or replace the final agent selection; no discovered-pool backfill is used",
+                    "all previous QA assessments, missing facets and follow-ups are included in later QA calls and persisted in traces",
+                    "llama.cpp strict JSON schemas constrain agent and QA outputs; one invalid-response retry uses a distinct identity and seed",
+                    "deterministic per-call seeds bind configured base seed to query/step-or-round/role/call/retry/chunk identity",
+                    "Russian model-facing prompts, assessments and generated queries preserve identifiers and verbatim raw chunk text",
                     "common candidate validation, Jina reranker, strict technical-failure scoring and common metrics are retained",
                 ],
             },

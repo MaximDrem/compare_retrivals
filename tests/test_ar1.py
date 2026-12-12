@@ -43,9 +43,9 @@ BASE_SETTINGS = AR1Settings(
     timeout_seconds=120.0,
     max_episode_steps=6,
     max_searches=4,
-    per_search_depth=10,
-    backend_raw_hit_budget=80,
-    fused_candidate_budget=40,
+    per_search_depth=15,
+    backend_raw_hit_budget=120,
+    fused_candidate_budget=60,
     max_tokens=2048,
     num_generations=1,
     temperature=0.7,
@@ -139,9 +139,9 @@ def test_fixed_configuration_is_loaded_from_yaml() -> None:
     assert config.ar1_endpoint == "http://127.0.0.1:8070/v1/chat/completions"
     assert config.ar1_max_episode_steps == 6
     assert config.ar1_max_searches == 4
-    assert config.ar1_per_search_depth == 10
-    assert config.ar1_backend_raw_hit_budget == 80
-    assert config.ar1_fused_candidate_budget == 40
+    assert config.ar1_per_search_depth == 15
+    assert config.ar1_backend_raw_hit_budget == 120
+    assert config.ar1_fused_candidate_budget == 60
     assert config.ar1_max_tokens == 2048
     assert config.ar1_num_generations == 1
     assert config.ar1_seed == 0
@@ -210,7 +210,7 @@ def test_one_search_finish_and_filtered_selection() -> None:
     )
 
     assert retriever.retrieve("Вопрос", 60) == ["c01"]
-    assert hybrid.calls == [("первичный русский запрос", 10)]
+    assert hybrid.calls == [("первичный русский запрос", 15)]
     assert len(client.calls) == 2
     trace = retriever.last_trace
     assert trace["stop_reason"] == "agent_finish"
@@ -338,7 +338,7 @@ def test_invalid_action_retries_once_with_raw_outputs_and_distinct_seed() -> Non
 
     assert retriever.retrieve("Вопрос", 60) == ["c00"]
     trace = retriever.last_trace
-    assert hybrid.calls == [("поиск после retry", 10)]
+    assert hybrid.calls == [("поиск после retry", 15)]
     assert trace["retry_count"] == 1
     assert trace["llm_calls"] == 3
     assert trace["action_attempts"][0]["raw_output"] == "malformed first response"
@@ -455,10 +455,10 @@ def test_fused_candidate_budget_independently_triggers_finalize() -> None:
 
 
 def test_four_full_depth_hybrid_searches_fit_restored_budgets() -> None:
-    chunk_ids = tuple(f"c{index:02d}" for index in range(10))
+    chunk_ids = tuple(f"c{index:02d}" for index in range(15))
     mapping = {
         f"поиск {index}": AR1SearchResult(
-            chunk_ids, {"bm25": 10, "dense": 10}
+            chunk_ids, {"bm25": 15, "dense": 15}
         )
         for index in range(4)
     }
@@ -468,17 +468,17 @@ def test_four_full_depth_hybrid_searches_fit_restored_budgets() -> None:
             action("finish", selected_chunk_ids=["c00"]),
         ],
         mapping,
-        chunks=make_chunks(10),
+        chunks=make_chunks(15),
     )
 
     assert retriever.retrieve("Вопрос", 60) == ["c00"]
     trace = retriever.last_trace
     assert len(hybrid.calls) == 4
     assert trace["searches"] == 4
-    assert trace["backend_raw_hits"] == 80
-    assert trace["fused_candidate_positions"] == 40
-    assert trace["safety_limits"]["backend_raw_hit_budget"] == 80
-    assert trace["safety_limits"]["fused_candidate_budget"] == 40
+    assert trace["backend_raw_hits"] == 120
+    assert trace["fused_candidate_positions"] == 60
+    assert trace["safety_limits"]["backend_raw_hit_budget"] == 120
+    assert trace["safety_limits"]["fused_candidate_budget"] == 60
     assert trace["finalization"]["trigger"] == "max_searches"
     assert trace["stop_reason"] == "finalize_finish"
 
@@ -680,9 +680,9 @@ def test_ar1_is_registered_with_shared_b1w_components(benchmark_config) -> None:
     assert ar1.hybrid is systems["B1W"]
     assert ar1.hybrid.bm25 is systems["BM25"]
     assert ar1.hybrid.dense is systems["Dense-Jina"]
-    assert ar1.ar1_config.per_search_depth == 10
-    assert ar1.ar1_config.backend_raw_hit_budget == 80
-    assert ar1.ar1_config.fused_candidate_budget == 40
+    assert ar1.ar1_config.per_search_depth == 15
+    assert ar1.ar1_config.backend_raw_hit_budget == 120
+    assert ar1.ar1_config.fused_candidate_budget == 60
     assert not hasattr(ar1.ar1_config, "qrels_path")
 
 

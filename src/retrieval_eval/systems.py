@@ -22,6 +22,7 @@ from retrieval_eval.adore import (
     build_adore_query,
 )
 from retrieval_eval.ar1 import AR1Retriever, AR1SearchResult, AR1Settings
+from retrieval_eval.ar1_qa import AR1QARetriever, AR1QASettings
 from retrieval_eval.config import EvalConfig
 from retrieval_eval.csqe import (
     CSQESettings,
@@ -1094,6 +1095,35 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             llm_artifact_sha256=config.llm_artifact_sha256,
         ),
     )
+    ar1_qa = AR1QARetriever(
+        b1w,
+        store,
+        AR1QASettings(
+            endpoint=config.ar1_qa_endpoint,
+            model=config.ar1_qa_model,
+            timeout_seconds=config.ar1_qa_timeout_seconds,
+            max_episode_steps=config.ar1_qa_max_episode_steps,
+            max_searches=config.ar1_qa_max_searches,
+            per_search_depth=config.ar1_qa_per_search_depth,
+            backend_raw_hit_budget=config.ar1_qa_backend_raw_hit_budget,
+            fused_candidate_budget=config.ar1_qa_fused_candidate_budget,
+            max_qa_rounds=config.ar1_qa_max_qa_rounds,
+            max_tokens=config.ar1_qa_max_tokens,
+            qa_max_tokens=config.ar1_qa_qa_max_tokens,
+            num_generations=config.ar1_qa_num_generations,
+            temperature=config.ar1_qa_temperature,
+            top_p=config.ar1_qa_top_p,
+            top_k=config.ar1_qa_top_k,
+            min_p=config.ar1_qa_min_p,
+            presence_penalty=config.ar1_qa_presence_penalty,
+            repetition_penalty=config.ar1_qa_repetition_penalty,
+            seed=config.ar1_qa_seed,
+            enable_thinking=config.ar1_qa_enable_thinking,
+            llm_artifact_path=config.llm_artifact_path,
+            llm_artifact_size_bytes=config.llm_artifact_size_bytes,
+            llm_artifact_sha256=config.llm_artifact_sha256,
+        ),
+    )
     return {
         "BM25": bm25,
         "BM25+RM3": bm25_rm3,
@@ -1109,4 +1139,5 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         "HyDE": hyde,
         "B1W": b1w,
         "AR-1": ar1,
+        "AR-1-QA": ar1_qa,
     }
