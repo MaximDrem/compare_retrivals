@@ -21,6 +21,7 @@ from retrieval_eval.adore import (
     LlamaCppADOREClient,
     build_adore_query,
 )
+from retrieval_eval.ar1 import AR1Retriever, AR1SearchResult, AR1Settings
 from retrieval_eval.config import EvalConfig
 from retrieval_eval.csqe import (
     CSQESettings,
@@ -863,12 +864,19 @@ class B1WRetriever:
         self.bm25.initialize()
         self.dense.initialize()
 
-    def retrieve(self, query: str, top_k: int) -> list[str]:
+    def retrieve_with_accounting(self, query: str, top_k: int) -> AR1SearchResult:
         bm25_ids = self.bm25.retrieve(query, top_k)
         dense_ids = self.dense.retrieve(query, top_k)
-        return reciprocal_rank_fusion(
+        fused_ids = reciprocal_rank_fusion(
             [bm25_ids, dense_ids], k=self.rrf_k, limit=top_k
         )
+        return AR1SearchResult(
+            chunk_ids=tuple(fused_ids),
+            backend_raw_hits={"bm25": len(bm25_ids), "dense": len(dense_ids)},
+        )
+
+    def retrieve(self, query: str, top_k: int) -> list[str]:
+        return list(self.retrieve_with_accounting(query, top_k).chunk_ids)
 
 
 def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]:
@@ -1058,6 +1066,34 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             enable_thinking=config.hyde_enable_thinking,
         ),
     )
+    b1w = B1WRetriever(bm25, dense, config.rrf_k)
+    ar1 = AR1Retriever(
+        b1w,
+        store,
+        AR1Settings(
+            endpoint=config.ar1_endpoint,
+            model=config.ar1_model,
+            timeout_seconds=config.ar1_timeout_seconds,
+            max_episode_steps=config.ar1_max_episode_steps,
+            max_searches=config.ar1_max_searches,
+            per_search_depth=config.ar1_per_search_depth,
+            backend_raw_hit_budget=config.ar1_backend_raw_hit_budget,
+            fused_candidate_budget=config.ar1_fused_candidate_budget,
+            max_tokens=config.ar1_max_tokens,
+            num_generations=config.ar1_num_generations,
+            temperature=config.ar1_temperature,
+            top_p=config.ar1_top_p,
+            top_k=config.ar1_top_k,
+            min_p=config.ar1_min_p,
+            presence_penalty=config.ar1_presence_penalty,
+            repetition_penalty=config.ar1_repetition_penalty,
+            seed=config.ar1_seed,
+            enable_thinking=config.ar1_enable_thinking,
+            llm_artifact_path=config.llm_artifact_path,
+            llm_artifact_size_bytes=config.llm_artifact_size_bytes,
+            llm_artifact_sha256=config.llm_artifact_sha256,
+        ),
+    )
     return {
         "BM25": bm25,
         "BM25+RM3": bm25_rm3,
@@ -1071,5 +1107,6 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
         "MuGI-Hybrid-RRF": mugi_hybrid,
         "Dense-Jina": dense,
         "HyDE": hyde,
-        "B1W": B1WRetriever(bm25, dense, config.rrf_k),
+        "B1W": b1w,
+        "AR-1": ar1,
     }

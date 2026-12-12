@@ -131,6 +131,24 @@ class EvalConfig(BaseModel):
     adore_presence_penalty: float = Field(default=1.5, ge=0, le=2)
     adore_repetition_penalty: float = Field(default=1.0, gt=0)
     adore_enable_thinking: bool = False
+    ar1_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
+    ar1_model: str = "qwen36-35b"
+    ar1_timeout_seconds: float = Field(default=120.0, gt=0)
+    ar1_max_episode_steps: int = Field(default=6, ge=2)
+    ar1_max_searches: int = Field(default=4, ge=1)
+    ar1_per_search_depth: int = Field(default=10, ge=1, le=60)
+    ar1_backend_raw_hit_budget: int = Field(default=80, ge=2)
+    ar1_fused_candidate_budget: int = Field(default=40, ge=1)
+    ar1_max_tokens: int = Field(default=2048, ge=1)
+    ar1_num_generations: int = Field(default=1, ge=1, le=1)
+    ar1_temperature: float = Field(default=0.7, ge=0)
+    ar1_top_p: float = Field(default=0.8, gt=0, le=1)
+    ar1_top_k: int = Field(default=20, ge=0)
+    ar1_min_p: float = Field(default=0.0, ge=0, le=1)
+    ar1_presence_penalty: float = Field(default=1.5, ge=0, le=2)
+    ar1_repetition_penalty: float = Field(default=1.0, gt=0)
+    ar1_seed: int = Field(default=0, ge=0)
+    ar1_enable_thinking: bool = False
     dense_model: str = "jinaai/jina-embeddings-v5-text-small"
     dense_revision: str | None = None
     dense_device: str = "cuda"

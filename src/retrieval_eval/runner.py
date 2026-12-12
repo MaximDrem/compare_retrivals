@@ -24,6 +24,13 @@ from retrieval_eval.adore import (
     adore_prompt_manifest,
     adore_prompt_sha256,
 )
+from retrieval_eval.ar1 import (
+    AR1_ACTION_SCHEMA,
+    AR1_FINISH_ACTION_SCHEMA,
+    ar1_prompt_manifest,
+    ar1_prompt_sha256,
+    ar1_schema_sha256,
+)
 from retrieval_eval.config import EvalConfig
 from retrieval_eval.csqe import (
     CSQE_ONE_SHOT_SOURCE,
@@ -68,6 +75,7 @@ SYSTEM_NAMES = (
     "Dense-Jina",
     "HyDE",
     "B1W",
+    "AR-1",
 )
 METRIC_NAMES = ("Final_Recall@60", "Recall@10", "nDCG@10", "Hit@10")
 
@@ -243,6 +251,32 @@ def _evaluate_group(
     if retriever_trace is not None:
         trace["retriever_trace"] = retriever_trace
     per_query = {"group_id": group.group_id, "metrics": metrics}
+    if isinstance(retriever_trace, dict) and {
+        "observed_chunk_ids",
+        "selected_chunk_ids",
+        "discovered_chunk_ids",
+    } <= retriever_trace.keys():
+        relevance = benchmark.relevance[group.group_id]
+        observed_ids = list(retriever_trace["observed_chunk_ids"])
+        selected_ids = list(retriever_trace["selected_chunk_ids"])
+        observed_relevant = set(observed_ids) & relevance.keys()
+        selected_relevant = set(selected_ids) & observed_relevant
+        lost_relevant = observed_relevant - selected_relevant
+        per_query["ar1_selection"] = {
+            "observed_pool_recall": score_ranking(observed_ids[:60], relevance)[
+                "Final_Recall@60"
+            ],
+            "selected_recall": score_ranking(selected_ids, relevance)[
+                "Final_Recall@60"
+            ],
+            "observed_relevant_retained": (
+                len(selected_relevant) / len(observed_relevant)
+                if observed_relevant
+                else None
+            ),
+            "agent_selection_relevant_losses": len(lost_relevant),
+            "lost_relevant_chunk_ids": sorted(lost_relevant),
+        }
     return prediction, trace, per_query
 
 
@@ -412,6 +446,114 @@ def run_evaluation(
                 raise RuntimeError("Internal per-query artifact order mismatch")
             joined.append({**metrics_row, **trace_row})
         system_summaries[name] = _system_summary(joined)
+        if name == "AR-1":
+            diagnostic_rows = [
+                row.get("retriever_trace")
+                for row in joined
+                if isinstance(row.get("retriever_trace"), dict)
+            ]
+            stop_reasons: dict[str, int] = {}
+            finalization_triggers: dict[str, int] = {}
+            finalization_statuses: dict[str, int] = {}
+            for row in diagnostic_rows:
+                reason = row.get("stop_reason")
+                if isinstance(reason, str):
+                    stop_reasons[reason] = stop_reasons.get(reason, 0) + 1
+                finalization = row.get("finalization", {})
+                if finalization.get("used"):
+                    trigger = finalization.get("trigger")
+                    status = finalization.get("status")
+                    if isinstance(trigger, str):
+                        finalization_triggers[trigger] = (
+                            finalization_triggers.get(trigger, 0) + 1
+                        )
+                    if isinstance(status, str):
+                        finalization_statuses[status] = (
+                            finalization_statuses.get(status, 0) + 1
+                        )
+            diagnostics = {
+                diagnostic_name: _distribution(
+                    [float(row.get(field, 0)) for row in diagnostic_rows]
+                )
+                for diagnostic_name, field in (
+                    ("searches", "searches"),
+                    ("llm_calls", "llm_calls"),
+                    ("retry_calls", "retry_count"),
+                    ("backend_raw_hits", "backend_raw_hits"),
+                    ("fused_candidate_positions", "fused_candidate_positions"),
+                )
+            }
+            diagnostics.update(
+                {
+                    diagnostic_name: _distribution(
+                        [float(len(row.get(field, []))) for row in diagnostic_rows]
+                    )
+                    for diagnostic_name, field in (
+                        ("discovered", "discovered_chunk_ids"),
+                        ("observed", "observed_chunk_ids"),
+                        ("selected", "selected_chunk_ids"),
+                    )
+                }
+            )
+            diagnostics["stop_reasons"] = stop_reasons
+            diagnostics["finalization"] = {
+                "triggers": finalization_triggers,
+                "statuses": finalization_statuses,
+                "llm_calls": _distribution(
+                    [
+                        float(row.get("finalization", {}).get("llm_calls", 0))
+                        for row in diagnostic_rows
+                    ]
+                ),
+                "retries": _distribution(
+                    [
+                        float(row.get("finalization", {}).get("retries", 0))
+                        for row in diagnostic_rows
+                    ]
+                ),
+            }
+            selection_rows = [
+                row["ar1_selection"] for row in joined if "ar1_selection" in row
+            ]
+            retained = [
+                row["observed_relevant_retained"]
+                for row in selection_rows
+                if row["observed_relevant_retained"] is not None
+            ]
+            losses = [
+                float(row["agent_selection_relevant_losses"])
+                for row in selection_rows
+            ]
+            diagnostics["selection"] = {
+                "observed_pool_recall": (
+                    math.fsum(row["observed_pool_recall"] for row in selection_rows)
+                    / len(selection_rows)
+                    if selection_rows
+                    else None
+                ),
+                "selected_recall": (
+                    math.fsum(row["selected_recall"] for row in selection_rows)
+                    / len(selection_rows)
+                    if selection_rows
+                    else None
+                ),
+                "observed_relevant_retained": (
+                    math.fsum(retained) / len(retained) if retained else None
+                ),
+                "retention_denominator_groups": len(retained),
+                "agent_selection_relevant_losses": math.fsum(losses),
+                "agent_selection_relevant_losses_per_query": (
+                    math.fsum(losses) / len(losses) if losses else None
+                ),
+                "lost_relevant_chunk_ids": sorted(
+                    {
+                        chunk_id
+                        for row in selection_rows
+                        for chunk_id in row["lost_relevant_chunk_ids"]
+                    }
+                ),
+            }
+            system_summaries[name]["diagnostics"] = diagnostics
     summary["systems"] = system_summaries
     write_json(metrics_path, summary)
     if raw_config is None:
@@ -466,6 +608,14 @@ def run_evaluation(
                 record, sort_keys=True, ensure_ascii=False
             ),
         )
+    ar1_call_records = []
+    if "AR-1" in system_names:
+        ar1_call_records = sorted(
+            getattr(registry["AR-1"], "call_records", []),
+            key=lambda record: json.dumps(
+                record, sort_keys=True, ensure_ascii=False
+            ),
+        )
     manifest = {
         "schema_version": 1,
         "run_id": destination.name,
@@ -501,6 +651,13 @@ def run_evaluation(
                 "endpoint": config.adore_endpoint,
                 "timeout_seconds": config.adore_timeout_seconds,
                 "quantization": "IQ4_XS",
+            },
+            "ar1": {
+                "name": config.ar1_model,
+                "endpoint": config.ar1_endpoint,
+                "timeout_seconds": config.ar1_timeout_seconds,
+                "quantization": "IQ4_XS",
+                "backend": "llama.cpp-chat-completions",
             },
             "mugi": {
                 "name": config.mugi_model,
@@ -771,6 +928,129 @@ def run_evaluation(
                     "deterministic 31-bit per-call seeds are derived from query/round/role/call/retry/chunk identity and recorded with every call",
                     "generation or judge-parse failure uses the last completed-round ranking when available; reference quality/coverage stopping rules are unchanged",
                     "OpenAI disk caching and transient network retries are not enabled; the reference UMBRELA parse retry is preserved",
+                ],
+            },
+            "ar1": {
+                "paper": "https://arxiv.org/abs/2210.03629",
+                "code": "https://github.com/ysymyth/ReAct",
+                "reproduction_status": "react-inspired-retrieval-agent-not-reference-reproduction",
+                "prompt_configuration": "russian-react-json-v3",
+                "prompt_selection": "single-fixed-primary-no-smoke-tuning",
+                "prompt_sha256": ar1_prompt_sha256(),
+                "prompts": ar1_prompt_manifest(),
+                "model_artifact_sha256": config.llm_artifact_sha256,
+                "structured_output": {
+                    "response_format": "json_schema",
+                    "backend": "llama.cpp-json-schema",
+                    "strict": True,
+                    "action_schema_sha256": ar1_schema_sha256(AR1_ACTION_SCHEMA),
+                    "finish_action_schema_sha256": ar1_schema_sha256(
+                        AR1_FINISH_ACTION_SCHEMA
+                    ),
+                    "invalid_response_retries": 1,
+                    "retry_identity_and_seed": "separate-retry-field",
+                    "raw_response_persisted_before_parsing": True,
+                    "repeated_invalid_response": "technical-failure",
+                },
+                "algorithm": {
+                    "agents": 1,
+                    "loop": ["Thought", "Action", "Observation"],
+                    "actions": ["search", "finish"],
+                    "targeted_follow_up": True,
+                    "qa_agents": 0,
+                    "additional_agents": 0,
+                    "required_searches": None,
+                    "required_selected_chunks": None,
+                    "budget_exhaustion": "one-finalize-only-call-with-current-observed-chunks",
+                    "finalize_only_actions": ["finish"],
+                },
+                "backend": {
+                    "sparse": "shared-lucene-bm25-russian-analyzer",
+                    "dense": "shared-dense-jina-faiss",
+                    "fusion": "existing-b1w-reciprocal-rank-fusion",
+                    "rrf_k": config.rrf_k,
+                    "per_search_depth": config.ar1_per_search_depth,
+                    "backend_raw_hits": "pre-rrf-bm25-plus-dense-positions",
+                    "fused_candidate_positions": "post-rrf-positions",
+                    "internal_reranker": False,
+                    "common_jina_reranker": True,
+                    "common_scorer": True,
+                },
+                "safety_limits": {
+                    "max_episode_steps": config.ar1_max_episode_steps,
+                    "max_searches": config.ar1_max_searches,
+                    "backend_raw_hit_budget": config.ar1_backend_raw_hit_budget,
+                    "backend_raw_hit_budget_unit": "pre-rrf-bm25-plus-dense-positions",
+                    "fused_candidate_budget": config.ar1_fused_candidate_budget,
+                    "fused_candidate_budget_unit": "post-rrf-fused-positions",
+                },
+                "observations": {
+                    "canonical_chunk_ids": True,
+                    "raw_chunk_text": "full-unmodified",
+                    "numeric_retrieval_scores_exposed_to_llm": False,
+                    "read_tool": False,
+                    "history_preserved_within_episode": True,
+                },
+                "selection": {
+                    "source": "agent-observed-canonical-ids-only",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "duplicates": False,
+                    "agent_order_preserved_before_common_reranker": True,
+                    "automatic_discovered_backfill": False,
+                    "unknown_or_unobserved_ids": "rejected-and-recorded-in-trace",
+                },
+                "generation": {
+                    "max_tokens": config.ar1_max_tokens,
+                    "n_per_decision": config.ar1_num_generations,
+                    "base_seed": config.ar1_seed,
+                    "seed_strategy": "base-seed-plus-sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
+                    "call_identity_fields": [
+                        "query",
+                        "step",
+                        "role",
+                        "call_index",
+                        "retry",
+                        "chunk_id",
+                    ],
+                    "call_seeds": ar1_call_records,
+                    "temperature": config.ar1_temperature,
+                    "top_p": config.ar1_top_p,
+                    "presence_penalty": config.ar1_presence_penalty,
+                    "extra_body": {
+                        "top_k": config.ar1_top_k,
+                        "min_p": config.ar1_min_p,
+                        "repeat_penalty": config.ar1_repetition_penalty,
+                        "chat_template_kwargs": {
+                            "enable_thinking": config.ar1_enable_thinking
+                        },
+                    },
+                    "parse_retries": 1,
+                },
+                "qrels_used": False,
+                "diagnostics": {
+                    "selection_qrels_access": "runner-only-post-hoc-common-scorer",
+                    "per_query_artifact": "per_query_metrics.jsonl:ar1_selection",
+                    "selection_metrics": [
+                        "observed_pool_recall",
+                        "selected_recall",
+                        "observed_relevant_retained",
+                        "agent_selection_relevant_losses",
+                    ],
+                    "finalization_and_retry_statistics": True,
+                },
+                "adaptations": [
+                    "ReAct is used as a design reference for a single retrieval agent, not as a reference implementation",
+                    "search uses the existing B1W BM25 and Dense-Jina hybrid with existing RRF at fixed per-search depth",
+                    "search observations contain canonical IDs and full raw chunk text with no separate read tool or numeric retrieval scores",
+                    "the same agent chooses targeted follow-up searches or finish and filters its own observed IDs without discovered-pool backfill",
+                    "llama.cpp strict JSON schemas constrain search/finish actions and finalize-only finish responses; one invalid-response retry uses a distinct identity and seed",
+                    "max-search, raw-hit and episode limits trigger one agent finalize-only selection from current observed evidence rather than a discovered-pool fallback",
+                    "separate fixed pre-RRF backend and post-RRF fused-position budgets restore four full-depth hybrid searches",
+                    "post-hoc selection diagnostics use qrels only in the common runner after retrieval and never enter model-facing payloads",
+                    "Russian model-facing prompts and generated queries preserve identifiers and verbatim raw chunk text",
+                    "deterministic per-decision seeds bind configured base seed to query/step/role/call/retry/chunk identity",
+                    "common candidate validation, Jina reranker, strict technical-failure scoring and common metrics are retained",
                 ],
             },
             "mugi": {
