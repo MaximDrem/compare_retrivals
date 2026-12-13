@@ -16,7 +16,8 @@ from retrieval_eval.csqe import (
     validate_csqe_model_artifact,
 )
 from retrieval_eval.dataset import normalize_query
-from retrieval_eval.io import file_sha256, read_jsonl
+from retrieval_eval.io import file_sha256, read_jsonl, source_retrieval_latency_ms
+from retrieval_eval.types import InRunSource
 
 
 CSQE_DENSE_INTEGRATION = (
@@ -34,6 +35,7 @@ class CSQEDenseSettings:
 @dataclass(frozen=True)
 class AcceptedExpansion:
     query: str
+    source_retrieval_latency_ms: float
     initial_chunk_ids: tuple[str, ...]
     keqe_responses: tuple[str, ...]
     csqe_responses: tuple[str, ...]
@@ -254,6 +256,7 @@ class CSQEGenerationArtifact:
                 raise ValueError("CSQE source call seeds do not match config")
             expansions[normalized] = AcceptedExpansion(
                 query=query,
+                source_retrieval_latency_ms=source_retrieval_latency_ms(row, "CSQE"),
                 initial_chunk_ids=tuple(initial_chunk_ids),
                 keqe_responses=tuple(keqe_responses),
                 csqe_responses=tuple(csqe_responses),
@@ -304,25 +307,56 @@ class CSQEDenseJinaRetriever:
         self.dense = dense
         self.settings = settings
         self.expansions = CSQEGenerationArtifact(settings)
+        self.in_run_source: InRunSource | None = None
         self.last_trace = None
 
     @property
     def source_artifact_manifest(self) -> dict:
+        if self.in_run_source is not None:
+            return {
+                **self.in_run_source.manifest(),
+                "prompt_sha256": self.settings.prompt_sha256,
+                "model_artifact_sha256": self.settings.csqe_config.llm_artifact_sha256,
+            }
         return self.expansions.manifest
 
+    def bind_in_run_source(self, source: InRunSource) -> None:
+        if source.system != "CSQE":
+            raise ValueError("CSQE-Dense-Jina requires an in-run CSQE source")
+        self.in_run_source = source
+
+    def _expansion(self, query: str) -> AcceptedExpansion:
+        if self.in_run_source is None:
+            return self.expansions.get(query)
+        record = self.in_run_source.get(query)
+        trace = record.retriever_trace
+        return AcceptedExpansion(
+            query=record.query,
+            source_retrieval_latency_ms=record.retrieval_latency_ms,
+            initial_chunk_ids=tuple(trace["initial_chunk_ids"]),
+            keqe_responses=tuple(trace["keqe_responses"]),
+            csqe_responses=tuple(trace["csqe_responses"]),
+            corpus_expansions=tuple(trace["corpus_expansions"]),
+            expanded_query=trace["expanded_query"],
+            call_identities=tuple(trace["call_identities"]),
+            seeds=tuple(trace["seeds"]),
+        )
+
     def validate_queries(self, queries: Sequence[str]) -> None:
-        self.expansions.validate_queries(queries)
+        if self.in_run_source is None:
+            self.expansions.validate_queries(queries)
 
     def initialize(self) -> None:
-        self.expansions.load()
-        validate_csqe_model_artifact(self.settings.csqe_config)
+        if self.in_run_source is None:
+            self.expansions.load()
+            validate_csqe_model_artifact(self.settings.csqe_config)
         self.bm25.initialize()
         self.dense.initialize()
 
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
-        expansion = self.expansions.get(query)
+        expansion = self._expansion(query)
         initial_chunk_ids = self.bm25.retrieve(query, self.settings.csqe_config.initial_k)
         if initial_chunk_ids != list(expansion.initial_chunk_ids):
             raise ValueError("CSQE-Dense-Jina initial document IDs do not match paired CSQE run")
@@ -356,7 +390,13 @@ class CSQEDenseJinaRetriever:
             "post_aggregation_normalization": False,
             "source_call_identities": list(expansion.call_identities),
             "source_seeds": list(expansion.seeds),
-            "source_generation_traces_sha256": self.expansions.manifest["traces_sha256"],
+            "source_generation_traces_sha256": (
+                None
+                if self.in_run_source is not None
+                else self.expansions.manifest["traces_sha256"]
+            ),
+            "source_run_mode": "in-run" if self.in_run_source is not None else "artifact",
+            "source_retrieval_latency_ms": expansion.source_retrieval_latency_ms,
             "initial_bm25_calls": 1,
             "llm_calls": 0,
         }

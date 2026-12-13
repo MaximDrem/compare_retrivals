@@ -11,7 +11,8 @@ import numpy as np
 
 from common.chunk_store import ChunkDatabase
 from retrieval_eval.dataset import normalize_query
-from retrieval_eval.io import file_sha256, read_jsonl
+from retrieval_eval.io import file_sha256, read_jsonl, source_retrieval_latency_ms
+from retrieval_eval.types import InRunSource
 from retrieval_eval.mugi import (
     MuGISettings,
     integrate_query,
@@ -40,6 +41,7 @@ class MuGIDenseSettings:
 @dataclass(frozen=True)
 class AcceptedMuGIGeneration:
     query: str
+    source_retrieval_latency_ms: float
     pseudo_references: tuple[str, ...]
     call_identities: tuple[dict, ...]
     seeds: tuple[int, ...]
@@ -252,6 +254,7 @@ class MuGIGenerationArtifact:
                 raise ValueError("MuGI source call seeds do not match config")
             generations[normalized] = AcceptedMuGIGeneration(
                 query=query,
+                source_retrieval_latency_ms=source_retrieval_latency_ms(row, "MuGI"),
                 pseudo_references=tuple(references),
                 call_identities=tuple(identities),
                 seeds=tuple(seeds),
@@ -307,24 +310,51 @@ class MuGIDenseJinaRetriever:
         self.store = store
         self.settings = settings
         self.generations = MuGIGenerationArtifact(settings)
+        self.in_run_source: InRunSource | None = None
         self.last_trace = None
 
     @property
     def source_artifact_manifest(self) -> dict:
+        if self.in_run_source is not None:
+            return {
+                **self.in_run_source.manifest(),
+                "prompt_sha256": self.settings.prompt_sha256,
+                "model_artifact_sha256": self.settings.mugi_config.llm_artifact_sha256,
+            }
         return self.generations.manifest
 
+    def bind_in_run_source(self, source: InRunSource) -> None:
+        if source.system != "MuGI":
+            raise ValueError("MuGI-Dense-Jina requires an in-run MuGI source")
+        self.in_run_source = source
+
+    def _generation(self, query: str) -> AcceptedMuGIGeneration:
+        if self.in_run_source is None:
+            return self.generations.get(query)
+        record = self.in_run_source.get(query)
+        trace = record.retriever_trace
+        return AcceptedMuGIGeneration(
+            query=record.query,
+            source_retrieval_latency_ms=record.retrieval_latency_ms,
+            pseudo_references=tuple(trace["pseudo_references"]),
+            call_identities=tuple(trace["call_identities"]),
+            seeds=tuple(trace["seeds"]),
+        )
+
     def validate_queries(self, queries: Sequence[str]) -> None:
-        self.generations.validate_queries(queries)
+        if self.in_run_source is None:
+            self.generations.validate_queries(queries)
 
     def initialize(self) -> None:
-        self.generations.load()
-        validate_mugi_model_artifact(self.settings.mugi_config)
+        if self.in_run_source is None:
+            self.generations.load()
+            validate_mugi_model_artifact(self.settings.mugi_config)
         self.dense.initialize()
 
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
-        generation = self.generations.get(query)
+        generation = self._generation(query)
         references = generation.pseudo_references
         limit = min(top_k, 60)
         baseline_embedding = _embedding_matrix(
@@ -382,7 +412,13 @@ class MuGIDenseJinaRetriever:
             "calibrated_embedding_shape": list(calibrated.shape),
             "source_call_identities": list(generation.call_identities),
             "source_seeds": list(generation.seeds),
-            "source_generation_traces_sha256": self.generations.manifest["traces_sha256"],
+            "source_generation_traces_sha256": (
+                None
+                if self.in_run_source is not None
+                else self.generations.manifest["traces_sha256"]
+            ),
+            "source_run_mode": "in-run" if self.in_run_source is not None else "artifact",
+            "source_retrieval_latency_ms": generation.source_retrieval_latency_ms,
             "bm25_used": False,
             "llm_calls": 0,
         }

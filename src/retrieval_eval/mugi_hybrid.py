@@ -2,18 +2,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
 
 from retrieval_eval.dataset import normalize_query
-from retrieval_eval.io import file_sha256, read_jsonl
+from retrieval_eval.io import file_sha256, read_jsonl, source_retrieval_latency_ms
 from retrieval_eval.mugi import MuGISettings, mugi_generation_configuration
 from retrieval_eval.mugi_dense import (
     AcceptedMuGIGeneration,
     MuGIDenseSettings,
     MuGIGenerationArtifact,
 )
+from retrieval_eval.types import InRunSource
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,7 @@ class SavedRanking:
     query: str
     chunk_ids: tuple[str, ...]
     trace: dict
+    retrieval_latency_ms: float
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,23 @@ def _pool_sizes(rankings: dict[str, SavedRanking]) -> dict:
         "mean": sum(sizes) / len(sizes),
         "total": sum(sizes),
     }
+
+
+def _dense_cumulative_retrieval_latency_ms(
+    bm25: SavedRanking, dense: SavedRanking
+) -> float:
+    source = dense.trace.get("source_retrieval_latency_ms")
+    if source is None:
+        return bm25.retrieval_latency_ms + dense.retrieval_latency_ms
+    if (
+        isinstance(source, bool)
+        or not isinstance(source, (int, float))
+        or not math.isfinite(source)
+        or source < 0
+        or dense.retrieval_latency_ms < source
+    ):
+        raise ValueError("MuGI-Dense-Jina source has invalid cumulative latency")
+    return dense.retrieval_latency_ms
 
 
 class MuGIHybridArtifacts:
@@ -124,7 +144,7 @@ class MuGIHybridArtifacts:
             group_id = row.get("group_id")
             if not isinstance(group_id, str) or group_id in traces:
                 raise ValueError(f"{system} source traces contain invalid query identities")
-            traces[group_id] = row.get("retriever_trace")
+            traces[group_id] = row
         rankings: dict[str, SavedRanking] = {}
         for row in read_jsonl(run_dir / "predictions.jsonl"):
             if row.get("system") != system:
@@ -143,13 +163,15 @@ class MuGIHybridArtifacts:
                 or len(chunk_ids) != len(set(chunk_ids))
             ):
                 raise ValueError(f"{system} source ranking is not a valid saved top-60 pool")
-            trace = traces.get(row["group_id"])
+            trace_row = traces.get(row["group_id"])
+            trace = trace_row.get("retriever_trace") if isinstance(trace_row, dict) else None
             if not isinstance(trace, dict) or trace.get("original_query") != query:
                 raise ValueError(f"{system} source prediction/trace query identities differ")
             rankings[normalized] = SavedRanking(
                 query=query,
                 chunk_ids=tuple(chunk_ids),
                 trace=trace,
+                retrieval_latency_ms=source_retrieval_latency_ms(trace_row, system),
             )
         if not rankings or set(rankings) != {normalize_query(item.query) for item in rankings.values()}:
             raise ValueError(f"{system} source rankings are empty or inconsistent")
@@ -245,23 +267,78 @@ class MuGIHybridRRFRetriever:
         self.settings = settings
         self.fusion = fusion
         self.artifacts = MuGIHybridArtifacts(settings)
+        self.in_run_bm25_source: InRunSource | None = None
+        self.in_run_dense_source: InRunSource | None = None
         self.last_trace = None
 
     @property
     def source_artifact_manifest(self) -> dict:
+        if self.in_run_bm25_source is not None and self.in_run_dense_source is not None:
+            return {
+                "mode": "in-run",
+                "query_count": self.in_run_dense_source.query_count,
+                "bm25_source": self.in_run_bm25_source.manifest(),
+                "dense_source": self.in_run_dense_source.manifest(),
+                "accepted_generations": {"shared_in_run_source": True},
+            }
         return self.artifacts.manifest
 
+    def bind_in_run_sources(
+        self, bm25_source: InRunSource, dense_source: InRunSource
+    ) -> None:
+        if bm25_source.system != "MuGI" or dense_source.system != "MuGI-Dense-Jina":
+            raise ValueError("MuGI-Hybrid-RRF requires in-run MuGI and MuGI-Dense-Jina")
+        self.in_run_bm25_source = bm25_source
+        self.in_run_dense_source = dense_source
+
+    def _in_run_rankings(self, query: str) -> tuple[SavedRanking, SavedRanking]:
+        bm25_record = self.in_run_bm25_source.get(query)
+        dense_record = self.in_run_dense_source.get(query)
+        bm25 = SavedRanking(
+            query=bm25_record.query,
+            chunk_ids=bm25_record.candidate_chunk_ids,
+            trace=bm25_record.retriever_trace,
+            retrieval_latency_ms=bm25_record.retrieval_latency_ms,
+        )
+        dense = SavedRanking(
+            query=dense_record.query,
+            chunk_ids=dense_record.candidate_chunk_ids,
+            trace=dense_record.retriever_trace,
+            retrieval_latency_ms=dense_record.retrieval_latency_ms,
+        )
+        if (
+            dense.trace.get("pseudo_references") != bm25.trace.get("pseudo_references")
+            or dense.trace.get("source_call_identities") != bm25.trace.get("call_identities")
+            or dense.trace.get("source_seeds") != bm25.trace.get("seeds")
+        ):
+            raise ValueError("In-run MuGI rankings have different accepted generations")
+        return bm25, dense
+
     def validate_queries(self, queries: Sequence[str]) -> None:
-        self.artifacts.validate_queries(queries)
+        if self.in_run_bm25_source is None:
+            self.artifacts.validate_queries(queries)
 
     def initialize(self) -> None:
-        self.artifacts.load()
+        if self.in_run_bm25_source is None:
+            self.artifacts.load()
 
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
-        bm25, dense = self.artifacts.get(query)
-        generation = self.artifacts.generations.get(query)
+        if self.in_run_bm25_source is not None:
+            bm25, dense = self._in_run_rankings(query)
+            call_identities = list(bm25.trace["call_identities"])
+            seeds = list(bm25.trace["seeds"])
+            source_predictions_sha256 = None
+        else:
+            bm25, dense = self.artifacts.get(query)
+            generation = self.artifacts.generations.get(query)
+            call_identities = list(generation.call_identities)
+            seeds = list(generation.seeds)
+            source_predictions_sha256 = {
+                "bm25": self.artifacts.manifest["bm25_source"]["predictions_sha256"],
+                "dense": self.artifacts.manifest["dense_source"]["predictions_sha256"],
+            }
         limit = min(top_k, 60)
         result = self.fusion(
             [bm25.chunk_ids, dense.chunk_ids],
@@ -281,12 +358,15 @@ class MuGIHybridRRFRetriever:
             "rrf_k": self.settings.rrf_k,
             "limit": limit,
             "tie_breaking": "canonical-chunk-id",
-            "source_call_identities": list(generation.call_identities),
-            "source_seeds": list(generation.seeds),
-            "source_predictions_sha256": {
-                "bm25": self.artifacts.manifest["bm25_source"]["predictions_sha256"],
-                "dense": self.artifacts.manifest["dense_source"]["predictions_sha256"],
-            },
+            "source_call_identities": call_identities,
+            "source_seeds": seeds,
+            "source_predictions_sha256": source_predictions_sha256,
+            "source_run_mode": (
+                "in-run" if self.in_run_bm25_source is not None else "artifact"
+            ),
+            "source_retrieval_latency_ms": _dense_cumulative_retrieval_latency_ms(
+                bm25, dense
+            ),
             "bm25_search_calls": 0,
             "dense_search_calls": 0,
             "internal_reranker_calls": 0,

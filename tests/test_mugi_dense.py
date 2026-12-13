@@ -28,8 +28,9 @@ from retrieval_eval.mugi_dense import (
     contextual_query_inputs,
     reciprocal_feedback_ids,
 )
+from retrieval_eval.mugi_hybrid import MuGIHybridRRFRetriever, MuGIHybridSettings
 from retrieval_eval.runner import SYSTEM_NAMES, run_evaluation
-from retrieval_eval.systems import build_systems
+from retrieval_eval.systems import build_systems, reciprocal_rank_fusion
 from retrieval_eval.types import DocumentScore
 
 
@@ -75,6 +76,7 @@ def make_source_artifact(tmp_path: Path, queries=("запрос",)):
                 "group_id": group_id,
                 "system": "MuGI",
                 "technical_failure": None,
+                "latency_ms": {"retrieval": 250.0},
                 "retriever_trace": {
                     "original_query": query,
                     "pseudo_references": references,
@@ -161,6 +163,16 @@ class FakeDense:
         )
 
 
+class FakeMuGISource:
+    def __init__(self, rows):
+        self.rows = {row["retriever_trace"]["original_query"]: row for row in rows}
+        self.last_trace = None
+
+    def retrieve(self, query, top_k):
+        self.last_trace = self.rows[query]["retriever_trace"]
+        return ["a", "b"]
+
+
 class IdentityReranker:
     def rerank(self, query, documents):
         return [DocumentScore(index, float(-index)) for index in range(len(documents))]
@@ -245,6 +257,7 @@ def test_paired_artifact_validates_query_identity_and_coverage(tmp_path: Path) -
 
     generation = artifact.get("  одинаковый   вопрос ")
     assert generation.query == "Одинаковый вопрос"
+    assert generation.source_retrieval_latency_ms == 250.0
     assert generation.pseudo_references == tuple(
         f"Псевдоссылка {index} для Одинаковый вопрос" for index in range(5)
     )
@@ -347,6 +360,7 @@ def test_dense_adapter_reuses_generations_without_llm_or_expanded_text_embedding
     expanded = integrate_query("запрос", accepted, 4)
     assert all(text != expanded for batch in dense.encoded for text in batch)
     assert retriever.last_trace["llm_calls"] == 0
+    assert retriever.last_trace["source_retrieval_latency_ms"] == 250.0
     assert retriever.last_trace["bm25_used"] is False
     assert retriever.last_trace["source_seeds"] == [0, 1, 2, 3, 4]
     assert retriever.last_trace["source_call_identities"][4]["call_index"] == 4
@@ -419,6 +433,15 @@ def test_target_only_runner_integration_and_dense_manifest(
     assert all(row["technical_failure"] is None for row in traces)
     assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
     assert all(row["retriever_trace"]["bm25_used"] is False for row in traces)
+    assert all(row["latency_ms"]["retrieval_source"] == 250.0 for row in traces)
+    assert all(
+        row["latency_ms"]["retrieval"]
+        == pytest.approx(
+            row["latency_ms"]["retrieval_own"]
+            + row["latency_ms"]["retrieval_source"]
+        )
+        for row in traces
+    )
     manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
     dense_manifest = manifest["retrieval"]["mugi_dense_jina"]
     assert dense_manifest["formula"] == MUGI_DENSE_INTEGRATION
@@ -445,3 +468,83 @@ def test_target_only_runner_integration_and_dense_manifest(
         "retry": 0,
     }
     assert manifest["models"]["llm_artifact"]["sha256"] == settings.mugi_config.llm_artifact_sha256
+
+
+def test_common_run_reuses_mugi_generations_and_rankings_without_disk_runs(
+    benchmark_config, tmp_path: Path
+) -> None:
+    queries = ("Одинаковый вопрос", "Второй вопрос")
+    disk_settings, _ = make_source_artifact(tmp_path, queries)
+    source_rows = [
+        json.loads(line)
+        for line in (disk_settings.source_run_dir / "traces.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    missing_mugi = tmp_path / "missing_mugi"
+    missing_dense = tmp_path / "missing_dense"
+    dense_settings = MuGIDenseSettings(
+        source_run_dir=missing_mugi,
+        mugi_config=disk_settings.mugi_config,
+        prompt_sha256=disk_settings.prompt_sha256,
+        calibration_alpha=0.2,
+        reciprocal_k=4,
+    )
+    store = ChunkDatabase.load(benchmark_config.chunks_path)
+    dense = MuGIDenseJinaRetriever(FakeDense(store), store, dense_settings)
+    hybrid = MuGIHybridRRFRetriever(
+        MuGIHybridSettings(
+            bm25_source_run_dir=missing_mugi,
+            dense_source_run_dir=missing_dense,
+            mugi_config=disk_settings.mugi_config,
+            prompt_sha256=disk_settings.prompt_sha256,
+        ),
+        reciprocal_rank_fusion,
+    )
+    benchmark_config = benchmark_config.model_copy(
+        update={
+            "mugi_dense_source_run_dir": missing_mugi,
+            "mugi_hybrid_bm25_source_run_dir": missing_mugi,
+            "mugi_hybrid_dense_source_run_dir": missing_dense,
+            "llm_artifact_path": disk_settings.mugi_config.llm_artifact_path,
+            "llm_artifact_size_bytes": disk_settings.mugi_config.llm_artifact_size_bytes,
+            "llm_artifact_sha256": disk_settings.mugi_config.llm_artifact_sha256,
+        }
+    )
+
+    destination = run_evaluation(
+        benchmark_config,
+        system_names=["MuGI", "MuGI-Dense-Jina", "MuGI-Hybrid-RRF"],
+        run_dir=tmp_path / "in_run_mugi_family",
+        system_registry={
+            "MuGI": FakeMuGISource(source_rows),
+            "MuGI-Dense-Jina": dense,
+            "MuGI-Hybrid-RRF": hybrid,
+        },
+        reranker=IdentityReranker(),
+    )
+
+    traces = [
+        json.loads(line)
+        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(traces) == 6
+    assert all(row["technical_failure"] is None for row in traces)
+    source_traces = [row for row in traces if row["system"] == "MuGI"]
+    dense_traces = [row for row in traces if row["system"] == "MuGI-Dense-Jina"]
+    hybrid_traces = [row for row in traces if row["system"] == "MuGI-Hybrid-RRF"]
+    for source_row, dense_row in zip(source_traces, dense_traces):
+        assert dense_row["latency_ms"]["retrieval_source"] == pytest.approx(
+            source_row["latency_ms"]["retrieval"]
+        )
+    for dense_row, hybrid_row in zip(dense_traces, hybrid_traces):
+        assert hybrid_row["latency_ms"]["retrieval_source"] == pytest.approx(
+            dense_row["latency_ms"]["retrieval"]
+        )
+        assert hybrid_row["retriever_trace"]["source_run_mode"] == "in-run"
+    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
+    dense_source = manifest["retrieval"]["mugi_dense_jina"]["source_generation_artifact"]
+    hybrid_sources = manifest["retrieval"]["mugi_hybrid_rrf"]["source_artifacts"]
+    assert dense_source["mode"] == "in-run"
+    assert hybrid_sources["mode"] == "in-run"
+    assert hybrid_sources["query_count"] == 2

@@ -9,8 +9,9 @@ from typing import Protocol, Sequence
 import numpy as np
 
 from retrieval_eval.dataset import normalize_query
-from retrieval_eval.io import file_sha256, read_jsonl
+from retrieval_eval.io import file_sha256, read_jsonl, source_retrieval_latency_ms
 from retrieval_eval.query2doc import Query2docSettings, expand_query
+from retrieval_eval.types import InRunSource
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,7 @@ class Query2docDenseSettings:
 @dataclass(frozen=True)
 class AcceptedGeneration:
     query: str
+    source_retrieval_latency_ms: float
     pseudo_documents: tuple[str, ...]
     call_identities: tuple[dict, ...]
     seeds: tuple[int, ...]
@@ -182,6 +184,7 @@ class Query2docGenerationArtifact:
                 raise ValueError("Query2doc source call seeds do not match config")
             generations[normalized] = AcceptedGeneration(
                 query=query,
+                source_retrieval_latency_ms=source_retrieval_latency_ms(row, "Query2doc"),
                 pseudo_documents=tuple(documents),
                 call_identities=tuple(identities),
                 seeds=tuple(seeds),
@@ -222,11 +225,36 @@ class Query2docDenseRetriever:
         self.dense = dense
         self.settings = settings
         self.generations = Query2docGenerationArtifact(settings)
+        self.in_run_source: InRunSource | None = None
         self.last_trace = None
 
     @property
     def source_artifact_manifest(self) -> dict:
+        if self.in_run_source is not None:
+            return {
+                **self.in_run_source.manifest(),
+                "prompt_sha256": self.settings.prompt_sha256,
+                "model_artifact_sha256": self.settings.llm_artifact_sha256,
+            }
         return self.generations.manifest
+
+    def bind_in_run_source(self, source: InRunSource) -> None:
+        if source.system != "Query2doc":
+            raise ValueError("Query2doc-Dense-Jina requires an in-run Query2doc source")
+        self.in_run_source = source
+
+    def _generation(self, query: str) -> AcceptedGeneration:
+        if self.in_run_source is None:
+            return self.generations.get(query)
+        record = self.in_run_source.get(query)
+        trace = record.retriever_trace
+        return AcceptedGeneration(
+            query=record.query,
+            source_retrieval_latency_ms=record.retrieval_latency_ms,
+            pseudo_documents=tuple(trace["pseudo_documents"]),
+            call_identities=tuple(trace["call_identities"]),
+            seeds=tuple(trace["seeds"]),
+        )
 
     def _validate_model_artifact(self) -> None:
         path_value = self.settings.llm_artifact_path
@@ -249,17 +277,19 @@ class Query2docDenseRetriever:
             )
 
     def validate_queries(self, queries: Sequence[str]) -> None:
-        self.generations.validate_queries(queries)
+        if self.in_run_source is None:
+            self.generations.validate_queries(queries)
 
     def initialize(self) -> None:
-        self.generations.load()
-        self._validate_model_artifact()
+        if self.in_run_source is None:
+            self.generations.load()
+            self._validate_model_artifact()
         self.dense.initialize()
 
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
-        generation = self.generations.get(query)
+        generation = self._generation(query)
         encoder_input = build_dense_query2doc_query(query, generation.pseudo_documents)
         embedding = self.dense.encode_queries([encoder_input])
         result = self.dense.search_embedding(embedding, min(top_k, 60))
@@ -271,7 +301,13 @@ class Query2docDenseRetriever:
             "integration": "original-query[SEP]accepted-pseudo-document",
             "source_call_identities": list(generation.call_identities),
             "source_seeds": list(generation.seeds),
-            "source_generation_traces_sha256": self.generations.manifest["traces_sha256"],
+            "source_generation_traces_sha256": (
+                None
+                if self.in_run_source is not None
+                else self.generations.manifest["traces_sha256"]
+            ),
+            "source_run_mode": "in-run" if self.in_run_source is not None else "artifact",
+            "source_retrieval_latency_ms": generation.source_retrieval_latency_ms,
             "llm_calls": 0,
         }
         return result

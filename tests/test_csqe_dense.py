@@ -48,6 +48,17 @@ class FakeBM25:
         return list(self.chunk_ids)
 
 
+class FakeCSQESource:
+    def __init__(self, rows):
+        self.rows = {row["retriever_trace"]["original_query"]: row for row in rows}
+        self.last_trace = None
+
+    def retrieve(self, query, top_k):
+        row = self.rows[query]
+        self.last_trace = row["retriever_trace"]
+        return list(self.last_trace["initial_chunk_ids"])
+
+
 class FakeDense:
     def __init__(self, chunk_ids):
         self.chunk_ids = list(chunk_ids)
@@ -121,6 +132,7 @@ def make_source_artifact(tmp_path: Path, queries=("запрос",)):
                 "group_id": group_id,
                 "system": "CSQE",
                 "technical_failure": None,
+                "latency_ms": {"retrieval": 125.0},
                 "retriever_trace": {
                     "original_query": query,
                     "initial_chunk_ids": initial_chunk_ids,
@@ -213,6 +225,7 @@ def test_paired_artifact_validates_query_identity_and_coverage(tmp_path: Path) -
 
     expansion = artifact.get("  одинаковый   вопрос ")
     assert expansion.query == "Одинаковый вопрос"
+    assert expansion.source_retrieval_latency_ms == 125.0
     assert expansion.initial_chunk_ids == ("a", "b")
     assert expansion.keqe_responses == (
         "KEQE один Одинаковый вопрос",
@@ -322,6 +335,7 @@ def test_dense_adapter_reuses_expansions_averages_and_caps_without_llm(
     assert all(store.get_by_id(chunk_id) is not None for chunk_id in result)
     assert settings.csqe_config.seed == 0
     assert retriever.last_trace["llm_calls"] == 0
+    assert retriever.last_trace["source_retrieval_latency_ms"] == 125.0
     assert retriever.last_trace["source_seeds"] == [0, 1]
     assert retriever.last_trace["source_call_identities"] == csqe_call_identities("запрос")
     assert retriever.last_trace["source_expanded_query"] not in dense.encoded[0]
@@ -395,6 +409,15 @@ def test_target_only_runner_integration_and_source_manifest(
     ]
     assert all(row["technical_failure"] is None for row in traces)
     assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
+    assert all(row["latency_ms"]["retrieval_source"] == 125.0 for row in traces)
+    assert all(
+        row["latency_ms"]["retrieval"]
+        == pytest.approx(
+            row["latency_ms"]["retrieval_own"]
+            + row["latency_ms"]["retrieval_source"]
+        )
+        for row in traces
+    )
     manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
     dense_manifest = manifest["retrieval"]["csqe_dense_jina"]
     assert dense_manifest["backend"] == {
@@ -416,3 +439,66 @@ def test_target_only_runner_integration_and_source_manifest(
     }
     assert dense_manifest["generation"]["seed"] == 0
     assert manifest["models"]["llm_artifact"]["sha256"] == settings.csqe_config.llm_artifact_sha256
+
+
+def test_common_run_reuses_csqe_generations_without_paired_disk_run(
+    benchmark_config, tmp_path: Path
+) -> None:
+    queries = ("Одинаковый вопрос", "Второй вопрос")
+    disk_settings, _ = make_source_artifact(tmp_path, queries)
+    source_rows = [
+        json.loads(line)
+        for line in (disk_settings.source_run_dir / "traces.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    missing_dir = tmp_path / "missing_paired_csqe"
+    settings = CSQEDenseSettings(
+        source_run_dir=missing_dir,
+        csqe_config=disk_settings.csqe_config,
+        prompt_sha256=disk_settings.prompt_sha256,
+    )
+    store = ChunkDatabase.load(benchmark_config.chunks_path)
+    dense = CSQEDenseJinaRetriever(
+        FakeBM25(), FakeDense([chunk.id for chunk in store.chunks]), settings
+    )
+    benchmark_config = benchmark_config.model_copy(
+        update={
+            "csqe_dense_source_run_dir": missing_dir,
+            "llm_artifact_path": settings.csqe_config.llm_artifact_path,
+            "llm_artifact_size_bytes": settings.csqe_config.llm_artifact_size_bytes,
+            "llm_artifact_sha256": settings.csqe_config.llm_artifact_sha256,
+        }
+    )
+
+    destination = run_evaluation(
+        benchmark_config,
+        system_names=["CSQE", "CSQE-Dense-Jina"],
+        run_dir=tmp_path / "in_run_csqe_dense",
+        system_registry={
+            "CSQE": FakeCSQESource(source_rows),
+            "CSQE-Dense-Jina": dense,
+        },
+        reranker=IdentityReranker(),
+    )
+
+    traces = [
+        json.loads(line)
+        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    source_traces = [row for row in traces if row["system"] == "CSQE"]
+    dense_traces = [row for row in traces if row["system"] == "CSQE-Dense-Jina"]
+    assert len(dense_traces) == 2
+    assert all(row["technical_failure"] is None for row in dense_traces)
+    for source_row, dense_row in zip(source_traces, dense_traces):
+        assert dense_row["latency_ms"]["retrieval_source"] == pytest.approx(
+            source_row["latency_ms"]["retrieval"]
+        )
+    assert all(
+        row["retriever_trace"]["source_run_mode"] == "in-run" for row in dense_traces
+    )
+    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
+    source = manifest["retrieval"]["csqe_dense_jina"]["source_generation_artifact"]
+    assert source["mode"] == "in-run"
+    assert source["paired_system"] == "CSQE"
+    assert source["query_count"] == 2

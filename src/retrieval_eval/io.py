@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Iterable
 
@@ -17,6 +18,19 @@ def read_jsonl(path: str | Path) -> list[dict]:
                 raise ValueError(f"{path}:{line_number}: expected a JSON object")
             rows.append(value)
     return rows
+
+
+def source_retrieval_latency_ms(row: dict, system: str) -> float:
+    latency = row.get("latency_ms")
+    value = latency.get("retrieval") if isinstance(latency, dict) else None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        raise ValueError(f"{system} source trace has invalid retrieval latency")
+    return float(value)
 
 
 def write_json(path: str | Path, value: object) -> None:

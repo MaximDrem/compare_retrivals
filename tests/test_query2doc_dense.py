@@ -47,6 +47,16 @@ class FakeDense:
         return self.chunk_ids[:top_k]
 
 
+class FakeQuery2docSource:
+    def __init__(self, rows):
+        self.rows = {row["retriever_trace"]["original_query"]: row for row in rows}
+        self.last_trace = None
+
+    def retrieve(self, query, top_k):
+        self.last_trace = self.rows[query]["retriever_trace"]
+        return ["a", "b"]
+
+
 class IdentityReranker:
     def rerank(self, query, documents):
         return [DocumentScore(index, float(-index)) for index in range(len(documents))]
@@ -83,6 +93,7 @@ def make_source_artifact(tmp_path: Path, queries=("запрос",)):
                 "group_id": group_id,
                 "system": "Query2doc",
                 "technical_failure": None,
+                "latency_ms": {"retrieval": 75.0},
                 "retriever_trace": {
                     "original_query": query,
                     "pseudo_documents": documents,
@@ -163,6 +174,7 @@ def test_paired_artifact_validates_query_identity_and_coverage(tmp_path: Path) -
 
     generation = artifact.get("  одинаковый   вопрос ")
     assert generation.query == "Одинаковый вопрос"
+    assert generation.source_retrieval_latency_ms == 75.0
     assert generation.pseudo_documents == ("Псевдодокумент для Одинаковый вопрос",)
     assert generation.seeds == (0,)
     artifact.validate_queries(["Одинаковый вопрос", "Второй вопрос"])
@@ -246,6 +258,7 @@ def test_dense_adapter_makes_no_llm_calls_and_returns_canonical_id_cap(
     assert all(store.get_by_id(chunk_id) is not None for chunk_id in result)
     assert "запрос запрос" not in dense.encoded[0][0]
     assert retriever.last_trace["llm_calls"] == 0
+    assert retriever.last_trace["source_retrieval_latency_ms"] == 75.0
     assert retriever.last_trace["source_seeds"] == [0]
     assert retriever.last_trace["source_call_identities"][0]["query"] == "запрос"
     assert dense.initializations == 1
@@ -302,6 +315,15 @@ def test_target_only_runner_integration_and_source_manifest(
     ]
     assert all(row["technical_failure"] is None for row in traces)
     assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
+    assert all(row["latency_ms"]["retrieval_source"] == 75.0 for row in traces)
+    assert all(
+        row["latency_ms"]["retrieval"]
+        == pytest.approx(
+            row["latency_ms"]["retrieval_own"]
+            + row["latency_ms"]["retrieval_source"]
+        )
+        for row in traces
+    )
     manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
     dense_manifest = manifest["retrieval"]["query2doc_dense_jina"]
     assert dense_manifest["backend"] == "shared-dense-jina-faiss"
@@ -318,3 +340,67 @@ def test_target_only_runner_integration_and_source_manifest(
     }
     assert dense_manifest["generation"]["seed"] == 0
     assert manifest["models"]["llm_artifact"]["sha256"] == settings.llm_artifact_sha256
+
+
+def test_common_run_reuses_query2doc_generation_without_paired_disk_run(
+    benchmark_config, tmp_path: Path
+) -> None:
+    queries = ("Одинаковый вопрос", "Второй вопрос")
+    disk_settings, _ = make_source_artifact(tmp_path, queries)
+    source_rows = [
+        json.loads(line)
+        for line in (disk_settings.source_run_dir / "traces.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    missing_dir = tmp_path / "missing_paired_query2doc"
+    settings = Query2docDenseSettings(
+        source_run_dir=missing_dir,
+        query2doc_config=disk_settings.query2doc_config,
+        prompt_sha256=disk_settings.prompt_sha256,
+        llm_artifact_path=disk_settings.llm_artifact_path,
+        llm_artifact_size_bytes=disk_settings.llm_artifact_size_bytes,
+        llm_artifact_sha256=disk_settings.llm_artifact_sha256,
+    )
+    store = ChunkDatabase.load(benchmark_config.chunks_path)
+    dense = Query2docDenseRetriever(
+        FakeDense([chunk.id for chunk in store.chunks]), settings
+    )
+    benchmark_config = benchmark_config.model_copy(
+        update={
+            "query2doc_dense_source_run_dir": missing_dir,
+            "llm_artifact_path": settings.llm_artifact_path,
+            "llm_artifact_size_bytes": settings.llm_artifact_size_bytes,
+            "llm_artifact_sha256": settings.llm_artifact_sha256,
+        }
+    )
+
+    destination = run_evaluation(
+        benchmark_config,
+        system_names=["Query2doc", "Query2doc-Dense-Jina"],
+        run_dir=tmp_path / "in_run_query2doc_dense",
+        system_registry={
+            "Query2doc": FakeQuery2docSource(source_rows),
+            "Query2doc-Dense-Jina": dense,
+        },
+        reranker=IdentityReranker(),
+    )
+
+    traces = [
+        json.loads(line)
+        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    source_traces = [row for row in traces if row["system"] == "Query2doc"]
+    dense_traces = [row for row in traces if row["system"] == "Query2doc-Dense-Jina"]
+    assert len(dense_traces) == 2
+    assert all(row["technical_failure"] is None for row in dense_traces)
+    for source_row, dense_row in zip(source_traces, dense_traces):
+        assert dense_row["latency_ms"]["retrieval_source"] == pytest.approx(
+            source_row["latency_ms"]["retrieval"]
+        )
+        assert dense_row["retriever_trace"]["source_run_mode"] == "in-run"
+    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
+    source = manifest["retrieval"]["query2doc_dense_jina"]["source_generation_artifact"]
+    assert source["mode"] == "in-run"
+    assert source["paired_system"] == "Query2doc"
+    assert source["query_count"] == 2

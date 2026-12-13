@@ -105,6 +105,7 @@ def make_paired_sources(
                 "group_id": gid,
                 "system": "MuGI",
                 "technical_failure": None,
+                "latency_ms": {"retrieval": 250.0},
                 "retriever_trace": {
                     "original_query": query,
                     "pseudo_references": references,
@@ -131,9 +132,11 @@ def make_paired_sources(
                 "group_id": gid,
                 "system": "MuGI-Dense-Jina",
                 "technical_failure": None,
+                "latency_ms": {"retrieval": 375.0},
                 "retriever_trace": {
                     "original_query": query,
                     "pseudo_references": references,
+                    "source_retrieval_latency_ms": 250.0,
                     "source_call_identities": identities,
                     "source_seeds": seeds,
                     "llm_calls": 0,
@@ -225,6 +228,7 @@ def test_rrf_uses_saved_positions_and_sums_shared_chunk_contributions(tmp_path: 
     assert retriever.last_trace["pre_fusion_union_size"] == 4
     assert retriever.last_trace["fused_pool_size"] == 4
     assert retriever.last_trace["rrf_k"] == 60
+    assert retriever.last_trace["source_retrieval_latency_ms"] == 375.0
 
 
 def test_rrf_uses_canonical_id_for_deterministic_ties(tmp_path: Path) -> None:
@@ -403,6 +407,15 @@ def test_target_only_runner_integration_and_source_manifest(
     assert all(row["technical_failure"] is None for row in traces)
     assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
     assert all(row["retriever_trace"]["internal_reranker_calls"] == 0 for row in traces)
+    assert all(row["latency_ms"]["retrieval_source"] == 375.0 for row in traces)
+    assert all(
+        row["latency_ms"]["retrieval"]
+        == pytest.approx(
+            row["latency_ms"]["retrieval_own"]
+            + row["latency_ms"]["retrieval_source"]
+        )
+        for row in traces
+    )
     manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
     hybrid = manifest["retrieval"]["mugi_hybrid_rrf"]
     assert hybrid["rrf_k"] == 60

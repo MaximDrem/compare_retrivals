@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from retrieval_eval.dataset import load_benchmark
 from retrieval_eval.io import file_sha256
 from retrieval_eval.runner import run_evaluation
@@ -21,6 +23,12 @@ class FakeRetriever:
     def retrieve(self, query, top_k):
         self.calls.append((query, top_k))
         return list(self.mapping.get(query, []))
+
+
+class SourceLatencyRetriever(FakeRetriever):
+    def retrieve(self, query, top_k):
+        self.last_trace = {"source_retrieval_latency_ms": 1000.0}
+        return super().retrieve(query, top_k)
 
 
 class ReverseReranker:
@@ -84,6 +92,40 @@ def test_repeat_macro_scoring_and_qrels_isolation(benchmark_config, tmp_path: Pa
     assert metrics["systems"]["BM25"]["technical_failures"] == 0
     assert (first_dir / "config.yaml").is_file()
     assert (first_dir / "manifest.json").is_file()
+
+
+def test_source_retrieval_latency_is_added_once_to_retrieval_and_total(
+    benchmark_config, tmp_path: Path
+) -> None:
+    benchmark = load_benchmark(benchmark_config)
+    retriever = SourceLatencyRetriever(
+        {benchmark.groups[0].query: ["a"], "Второй вопрос": ["c"]}
+    )
+    destination = run_evaluation(
+        benchmark_config,
+        system_names=["BM25"],
+        run_dir=tmp_path / "source_latency",
+        system_registry={"BM25": retriever},
+        reranker=ReverseReranker(),
+    )
+
+    traces = [
+        json.loads(line)
+        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    for row in traces:
+        latency = row["latency_ms"]
+        assert latency["retrieval_source"] == 1000.0
+        assert latency["retrieval"] == pytest.approx(
+            latency["retrieval_own"] + latency["retrieval_source"]
+        )
+        assert latency["total"] >= latency["retrieval"] + latency["rerank"]
+    metrics = json.loads((destination / "metrics.json").read_text(encoding="utf-8"))
+    latency = metrics["systems"]["BM25"]["latency_ms"]
+    assert latency["retrieval_source"]["mean"] == 1000.0
+    assert latency["retrieval"]["mean"] == pytest.approx(
+        latency["retrieval_own"]["mean"] + latency["retrieval_source"]["mean"]
+    )
 
 
 def test_invalid_output_is_a_technical_failure_and_run_continues(benchmark_config, tmp_path: Path) -> None:

@@ -67,7 +67,14 @@ from retrieval_eval.query2doc import (
 )
 from retrieval_eval.reranker import JinaReranker
 from retrieval_eval.systems import build_systems
-from retrieval_eval.types import Benchmark, QueryGroup, Reranker, Retriever
+from retrieval_eval.types import (
+    Benchmark,
+    EvaluationRecord,
+    InRunSource,
+    QueryGroup,
+    Reranker,
+    Retriever,
+)
 
 
 SYSTEM_NAMES = (
@@ -141,6 +148,23 @@ def _validate_candidates(
     return result
 
 
+def _source_retrieval_latency_ms(retriever_trace: object) -> float:
+    if (
+        not isinstance(retriever_trace, dict)
+        or "source_retrieval_latency_ms" not in retriever_trace
+    ):
+        return 0.0
+    value = retriever_trace["source_retrieval_latency_ms"]
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value < 0
+    ):
+        raise ValueError("Retriever returned invalid source retrieval latency")
+    return float(value)
+
+
 def _distribution(values: Sequence[float]) -> dict[str, float | None]:
     if not values:
         return {"mean": None, "p50": None, "p95": None, "max": None}
@@ -171,7 +195,13 @@ def _system_summary(rows: Sequence[dict]) -> dict:
                         if row["latency_ms"][name] is not None
                     ]
                 )
-                for name in ("retrieval", "rerank", "total")
+                for name in (
+                    "retrieval",
+                    "retrieval_own",
+                    "retrieval_source",
+                    "rerank",
+                    "total",
+                )
             },
             "output_sizes": {
                 name: _distribution([float(row["output_sizes"][name]) for row in rows])
@@ -193,6 +223,9 @@ def _evaluate_group(
     started = time.perf_counter()
     retrieval_started = started
     retrieval_latency = None
+    own_retrieval_latency = None
+    source_retrieval_latency = 0.0
+    retriever_trace = None
     rerank_latency = None
     candidates: list[str] = []
     candidate_count = 0
@@ -201,7 +234,10 @@ def _evaluate_group(
     stage = "retrieval"
     try:
         raw_candidates = retriever.retrieve(group.query, config.candidate_k)
-        retrieval_latency = (time.perf_counter() - retrieval_started) * 1000
+        own_retrieval_latency = (time.perf_counter() - retrieval_started) * 1000
+        retriever_trace = getattr(retriever, "last_trace", None)
+        source_retrieval_latency = _source_retrieval_latency_ms(retriever_trace)
+        retrieval_latency = own_retrieval_latency + source_retrieval_latency
         if isinstance(raw_candidates, Sequence) and not isinstance(raw_candidates, (str, bytes)):
             candidate_count = len(raw_candidates)
         candidates = _validate_candidates(raw_candidates, config.candidate_k, store)
@@ -226,8 +262,11 @@ def _evaluate_group(
         final_ids = [item["chunk_id"] for item in final_chunks]
         metrics = score_ranking(final_ids, benchmark.relevance[group.group_id])
     except Exception as error:
+        retriever_trace = getattr(retriever, "last_trace", None)
+        if own_retrieval_latency is None:
+            own_retrieval_latency = (time.perf_counter() - retrieval_started) * 1000
         if retrieval_latency is None:
-            retrieval_latency = (time.perf_counter() - retrieval_started) * 1000
+            retrieval_latency = own_retrieval_latency + source_retrieval_latency
         failure = {
             "stage": stage,
             "type": type(error).__name__,
@@ -235,7 +274,7 @@ def _evaluate_group(
         }
         final_chunks = []
         metrics = {name: 0.0 for name in METRIC_NAMES}
-    total_latency = (time.perf_counter() - started) * 1000
+    total_latency = (time.perf_counter() - started) * 1000 + source_retrieval_latency
     prediction = {
         "group_id": group.group_id,
         "question_ids": list(group.question_ids),
@@ -243,12 +282,13 @@ def _evaluate_group(
         "candidate_chunk_ids": candidates,
         "final_chunks": final_chunks,
     }
-    retriever_trace = getattr(retriever, "last_trace", None)
     trace = {
         "group_id": group.group_id,
         "technical_failure": failure,
         "latency_ms": {
             "retrieval": retrieval_latency,
+            "retrieval_own": own_retrieval_latency,
+            "retrieval_source": source_retrieval_latency,
             "rerank": rerank_latency,
             "total": total_latency,
         },
@@ -336,6 +376,37 @@ def _initialize_components(
         initialized.add(id(component))
 
 
+def _bind_in_run_sources(
+    registry: Mapping[str, Retriever],
+    system_names: Sequence[str],
+    sources: Mapping[str, InRunSource],
+) -> None:
+    positions = {name: index for index, name in enumerate(system_names)}
+    selected = set(system_names)
+
+    def bind(target: str, source: str) -> None:
+        if target not in selected or source not in selected:
+            return
+        if positions[source] >= positions[target]:
+            raise ValueError(f"{source} must run before {target} for in-run reuse")
+        binder = getattr(registry[target], "bind_in_run_source", None)
+        if not callable(binder):
+            raise RuntimeError(f"{target} does not support in-run source reuse")
+        binder(sources[source])
+
+    bind("Query2doc-Dense-Jina", "Query2doc")
+    bind("CSQE-Dense-Jina", "CSQE")
+    bind("MuGI-Dense-Jina", "MuGI")
+    if {"MuGI", "MuGI-Dense-Jina", "MuGI-Hybrid-RRF"} <= selected:
+        for source in ("MuGI", "MuGI-Dense-Jina"):
+            if positions[source] >= positions["MuGI-Hybrid-RRF"]:
+                raise ValueError(f"{source} must run before MuGI-Hybrid-RRF for in-run reuse")
+        binder = getattr(registry["MuGI-Hybrid-RRF"], "bind_in_run_sources", None)
+        if not callable(binder):
+            raise RuntimeError("MuGI-Hybrid-RRF does not support in-run source reuse")
+        binder(sources["MuGI"], sources["MuGI-Dense-Jina"])
+
+
 def _git_dirty(root: Path) -> bool | None:
     try:
         completed = subprocess.run(
@@ -384,6 +455,8 @@ def run_evaluation(
     if missing:
         raise ValueError(f"Systems missing from registry: {sorted(missing)}")
     common_reranker = reranker or JinaReranker(config)
+    in_run_sources = {name: InRunSource(name) for name in system_names}
+    _bind_in_run_sources(registry, system_names, in_run_sources)
     queries = [group.query for group in benchmark.groups]
     for name in system_names:
         validator = getattr(registry[name], "validate_queries", None)
@@ -420,6 +493,15 @@ def run_evaluation(
             prediction["system"] = system_name
             trace["system"] = system_name
             query_metrics["system"] = system_name
+            if trace["technical_failure"] is None:
+                in_run_sources[system_name].record(
+                    EvaluationRecord(
+                        query=group.query,
+                        candidate_chunk_ids=tuple(prediction["candidate_chunk_ids"]),
+                        retriever_trace=trace.get("retriever_trace", {}),
+                        retrieval_latency_ms=trace["latency_ms"]["retrieval"],
+                    )
+                )
             predictions.append(prediction)
             traces.append(trace)
             per_query.append(query_metrics)
