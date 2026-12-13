@@ -586,7 +586,7 @@ def test_adore_target_only_diagnostic_smoke_and_manifest(
     assert adore["generation"]["top_p"] == 0.8
     assert adore["generation"]["presence_penalty"] == 1.5
     assert adore["generation"]["seed_strategy"] == (
-        "sha256-json-call-identity-first-8-bytes-masked-to-31-bits"
+        "sha256-json-call-identity-first-8-bytes-plus-base-seed-masked-to-31-bits"
     )
     assert adore["generation"]["call_seeds"] == []
     assert adore["generation"]["extra_body"] == {

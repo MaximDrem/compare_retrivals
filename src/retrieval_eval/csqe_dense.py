@@ -30,8 +30,7 @@ class CSQEDenseSettings:
     source_run_dir: Path
     csqe_config: CSQESettings
     prompt_sha256: str
-
-
+    base_seed: int = 0
 @dataclass(frozen=True)
 class AcceptedExpansion:
     query: str
@@ -143,6 +142,8 @@ class CSQEGenerationArtifact:
     def _validate_source(self, source_manifest: dict, traces_path: Path) -> None:
         if source_manifest.get("systems") != ["CSQE"]:
             raise ValueError("Expansion artifact must come from a CSQE-only run")
+        if source_manifest.get("evaluation", {}).get("base_seed") != self.settings.base_seed:
+            raise ValueError("CSQE source base_seed does not match dependent lineage")
         config = self.settings.csqe_config
         expected_artifact = {
             "path": config.llm_artifact_path,
@@ -323,6 +324,8 @@ class CSQEDenseJinaRetriever:
     def bind_in_run_source(self, source: InRunSource) -> None:
         if source.system != "CSQE":
             raise ValueError("CSQE-Dense-Jina requires an in-run CSQE source")
+        if source.base_seed != self.settings.base_seed:
+            raise ValueError("CSQE-Dense-Jina cannot reuse a different base_seed")
         self.in_run_source = source
 
     def _expansion(self, query: str) -> AcceptedExpansion:

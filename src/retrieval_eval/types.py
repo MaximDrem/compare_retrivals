@@ -42,8 +42,9 @@ class EvaluationRecord:
 
 
 class InRunSource:
-    def __init__(self, system: str):
+    def __init__(self, system: str, base_seed: int = 0):
         self.system = system
+        self.base_seed = base_seed
         self._records: dict[str, EvaluationRecord] = {}
 
     @property
@@ -65,5 +66,6 @@ class InRunSource:
         return {
             "mode": "in-run",
             "paired_system": self.system,
+            "base_seed": self.base_seed,
             "query_count": self.query_count,
         }

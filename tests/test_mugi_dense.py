@@ -99,6 +99,7 @@ def make_source_artifact(tmp_path: Path, queries=("запрос",)):
     write_json(source_dir / "metrics.json", {"systems": {"MuGI": {}}})
     source_manifest = {
         "systems": ["MuGI"],
+        "evaluation": {"base_seed": 0},
         "models": {
             "llm_artifact": fingerprint,
             "mugi": {
@@ -394,80 +395,20 @@ def test_registration_shares_paired_mugi_and_dense_without_qrels(benchmark_confi
     assert not hasattr(target.settings, "coverage_path")
 
 
-def test_target_only_runner_integration_and_dense_manifest(
+def test_target_only_runner_rejects_standalone_artifact_reuse(
     benchmark_config, tmp_path: Path
 ) -> None:
-    queries = ("Одинаковый вопрос", "Второй вопрос")
-    settings, _ = make_source_artifact(tmp_path, queries)
+    settings, _ = make_source_artifact(tmp_path)
     store = ChunkDatabase.load(benchmark_config.chunks_path)
-    dense = FakeDense(store)
-    retriever = MuGIDenseJinaRetriever(dense, store, settings)
-    benchmark_config = benchmark_config.model_copy(
-        update={
-            "mugi_dense_source_run_dir": settings.source_run_dir,
-            "llm_artifact_path": settings.mugi_config.llm_artifact_path,
-            "llm_artifact_size_bytes": settings.mugi_config.llm_artifact_size_bytes,
-            "llm_artifact_sha256": settings.mugi_config.llm_artifact_sha256,
-        }
-    )
-
-    destination = run_evaluation(
-        benchmark_config,
-        system_names=["MuGI-Dense-Jina"],
-        run_dir=tmp_path / "mugi_dense_smoke",
-        system_registry={"MuGI-Dense-Jina": retriever},
-        reranker=IdentityReranker(),
-    )
-
-    predictions = [
-        json.loads(line)
-        for line in (destination / "predictions.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert len(predictions) == 2
-    assert all(row["system"] == "MuGI-Dense-Jina" for row in predictions)
-    assert all(len(row["candidate_chunk_ids"]) == len(store.chunks) for row in predictions)
-    traces = [
-        json.loads(line)
-        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert all(row["technical_failure"] is None for row in traces)
-    assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
-    assert all(row["retriever_trace"]["bm25_used"] is False for row in traces)
-    assert all(row["latency_ms"]["retrieval_source"] == 250.0 for row in traces)
-    assert all(
-        row["latency_ms"]["retrieval"]
-        == pytest.approx(
-            row["latency_ms"]["retrieval_own"]
-            + row["latency_ms"]["retrieval_source"]
+    retriever = MuGIDenseJinaRetriever(FakeDense(store), store, settings)
+    with pytest.raises(ValueError, match="disk reuse is forbidden"):
+        run_evaluation(
+            benchmark_config,
+            system_names=["MuGI-Dense-Jina"],
+            run_dir=tmp_path / "mugi_dense_smoke",
+            system_registry={"MuGI-Dense-Jina": retriever},
+            reranker=IdentityReranker(),
         )
-        for row in traces
-    )
-    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
-    dense_manifest = manifest["retrieval"]["mugi_dense_jina"]
-    assert dense_manifest["formula"] == MUGI_DENSE_INTEGRATION
-    assert dense_manifest["calibration_alpha"] == 0.2
-    assert dense_manifest["reciprocal_k"] == 4
-    assert dense_manifest["candidate_k"] == 60
-    assert dense_manifest["candidate_pool"] == "full-existing-faiss-index"
-    assert dense_manifest["backend"] == "shared-dense-jina-faiss-only"
-    assert dense_manifest["bm25_used"] is False
-    assert dense_manifest["sparse_backend_calls"] == 0
-    assert dense_manifest["dense_revision"] == benchmark_config.dense_revision
-    assert dense_manifest["new_llm_calls"] == 0
-    source = dense_manifest["source_generation_artifact"]
-    assert source["paired_system"] == "MuGI"
-    assert source["query_count"] == 2
-    assert source["prompt_sha256"] == mugi_prompt_sha256()
-    assert source["model_artifact_sha256"] == settings.mugi_config.llm_artifact_sha256
-    assert source["source_seeds"]["Одинаковый вопрос"] == [0, 1, 2, 3, 4]
-    assert source["source_call_identities"]["Второй вопрос"][2] == {
-        "query": "Второй вопрос",
-        "step": "generation",
-        "role": "mugi",
-        "call_index": 2,
-        "retry": 0,
-    }
-    assert manifest["models"]["llm_artifact"]["sha256"] == settings.mugi_config.llm_artifact_sha256
 
 
 def test_common_run_reuses_mugi_generations_and_rankings_without_disk_runs(

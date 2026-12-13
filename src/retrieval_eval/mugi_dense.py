@@ -36,6 +36,7 @@ class MuGIDenseSettings:
     prompt_sha256: str
     calibration_alpha: float = 0.2
     reciprocal_k: int = 4
+    base_seed: int = 0
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,8 @@ class MuGIGenerationArtifact:
     def _validate_source(self, source_manifest: dict) -> None:
         if source_manifest.get("systems") != ["MuGI"]:
             raise ValueError("Generation artifact must come from a MuGI-only run")
+        if source_manifest.get("evaluation", {}).get("base_seed") != self.settings.base_seed:
+            raise ValueError("MuGI source base_seed does not match dependent lineage")
         config = self.settings.mugi_config
         expected_artifact = {
             "path": config.llm_artifact_path,
@@ -326,6 +329,8 @@ class MuGIDenseJinaRetriever:
     def bind_in_run_source(self, source: InRunSource) -> None:
         if source.system != "MuGI":
             raise ValueError("MuGI-Dense-Jina requires an in-run MuGI source")
+        if source.base_seed != self.settings.base_seed:
+            raise ValueError("MuGI-Dense-Jina cannot reuse a different base_seed")
         self.in_run_source = source
 
     def _generation(self, query: str) -> AcceptedMuGIGeneration:

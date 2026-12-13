@@ -256,6 +256,10 @@ class Query2docRetriever(BM25Retriever):
         self.generator = generator or LlamaCppQuery2docGenerator(query2doc_config)
         self.last_trace = None
 
+    @property
+    def provenance_records(self) -> list[dict]:
+        return list(getattr(self.generator, "provenance_records", []))
+
     def retrieve(self, query: str, top_k: int) -> list[str]:
         if top_k < 1:
             raise ValueError("top_k must be positive")
@@ -303,6 +307,10 @@ class CSQERetriever(BM25Retriever):
         self.csqe_config = csqe_config
         self.generator = generator or LlamaCppCSQEGenerator(csqe_config)
         self.last_trace = None
+
+    @property
+    def provenance_records(self) -> list[dict]:
+        return list(getattr(self.generator, "provenance_records", []))
 
     def initialize(self) -> None:
         validate_csqe_model_artifact(self.csqe_config)
@@ -370,6 +378,10 @@ class ADORERetriever(BM25Retriever):
     @property
     def call_records(self) -> list[dict]:
         return list(getattr(self.client, "call_records", []))
+
+    @property
+    def provenance_records(self) -> list[dict]:
+        return list(getattr(self.client, "provenance_records", []))
 
     def _search_documents(self, query: str, top_k: int) -> list[ADOREDocument]:
         hits = self.searcher.search(query, k=top_k)
@@ -652,6 +664,10 @@ class MuGIRetriever(BM25Retriever):
         self.generator = generator or LlamaCppMuGIGenerator(mugi_config)
         self.last_trace = None
 
+    @property
+    def provenance_records(self) -> list[dict]:
+        return list(getattr(self.generator, "provenance_records", []))
+
     def initialize(self) -> None:
         validate_mugi_model_artifact(self.mugi_config)
         self._initialize()
@@ -825,6 +841,11 @@ class HyDERetriever:
         self.dense = dense
         self.hyde_config = hyde_config
         self.generator = generator or LlamaCppHyDEGenerator(hyde_config)
+        self.last_trace = None
+
+    @property
+    def provenance_records(self) -> list[dict]:
+        return list(getattr(self.generator, "provenance_records", []))
 
     def initialize(self) -> None:
         self.dense.initialize()
@@ -835,6 +856,26 @@ class HyDERetriever:
         hypothetical_documents = self.generator.generate(query)
         if len(hypothetical_documents) != self.hyde_config.num_hypothetical_documents:
             raise ValueError("HyDE generator returned an unexpected document count")
+        self.last_trace = {
+            "original_query": query,
+            "hypothetical_documents": list(hypothetical_documents),
+            "call_identities": [
+                {
+                    "query": query,
+                    "step": "generation",
+                    "role": "hyde",
+                    "call_index": index,
+                    "retry": 0,
+                    "chunk_id": None,
+                }
+                for index in range(len(hypothetical_documents))
+            ],
+            "seeds": [
+                self.hyde_config.seed + index
+                for index in range(len(hypothetical_documents))
+            ],
+            "llm_calls": len(hypothetical_documents),
+        }
         embeddings = self.dense.encode_queries([query, *hypothetical_documents])
         hyde_embedding = average_hyde_embeddings(embeddings)
         return self.dense.search_embedding(hyde_embedding, min(top_k, 60))
@@ -914,9 +955,10 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             dry_multiplier=config.query2doc_dry_multiplier,
             dry_base=config.query2doc_dry_base,
             dry_allowed_length=config.query2doc_dry_allowed_length,
-            seed=config.query2doc_seed,
+            seed=config.query2doc_seed + config.base_seed,
             enable_thinking=config.query2doc_enable_thinking,
             reasoning_format=config.query2doc_reasoning_format,
+            base_seed=config.base_seed,
         ),
         store,
     )
@@ -937,11 +979,12 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             min_p=config.csqe_min_p,
             presence_penalty=config.csqe_presence_penalty,
             repetition_penalty=config.csqe_repetition_penalty,
-            seed=config.csqe_seed,
+            seed=config.csqe_seed + config.base_seed,
             enable_thinking=config.csqe_enable_thinking,
             llm_artifact_path=config.llm_artifact_path,
             llm_artifact_size_bytes=config.llm_artifact_size_bytes,
             llm_artifact_sha256=config.llm_artifact_sha256,
+            base_seed=config.base_seed,
         ),
         store,
     )
@@ -971,6 +1014,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             presence_penalty=config.adore_presence_penalty,
             repetition_penalty=config.adore_repetition_penalty,
             enable_thinking=config.adore_enable_thinking,
+            base_seed=config.base_seed,
         ),
         store,
     )
@@ -989,11 +1033,12 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             min_p=config.mugi_min_p,
             presence_penalty=config.mugi_presence_penalty,
             repetition_penalty=config.mugi_repetition_penalty,
-            seed=config.mugi_seed,
+            seed=config.mugi_seed + config.base_seed,
             enable_thinking=config.mugi_enable_thinking,
             llm_artifact_path=config.llm_artifact_path,
             llm_artifact_size_bytes=config.llm_artifact_size_bytes,
             llm_artifact_sha256=config.llm_artifact_sha256,
+            base_seed=config.base_seed,
         ),
         store,
     )
@@ -1017,6 +1062,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             llm_artifact_path=config.llm_artifact_path,
             llm_artifact_size_bytes=config.llm_artifact_size_bytes,
             llm_artifact_sha256=config.llm_artifact_sha256,
+            base_seed=config.base_seed,
         ),
     )
     csqe_dense = CSQEDenseJinaRetriever(
@@ -1026,6 +1072,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             source_run_dir=config.csqe_dense_source_run_dir,
             csqe_config=csqe.csqe_config,
             prompt_sha256=csqe_prompt_sha256(),
+            base_seed=config.base_seed,
         ),
     )
     mugi_dense = MuGIDenseJinaRetriever(
@@ -1037,6 +1084,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             prompt_sha256=mugi_prompt_sha256(),
             calibration_alpha=config.mugi_dense_calibration_alpha,
             reciprocal_k=config.mugi_dense_reciprocal_k,
+            base_seed=config.base_seed,
         ),
     )
     mugi_hybrid = MuGIHybridRRFRetriever(
@@ -1046,6 +1094,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             mugi_config=mugi.mugi_config,
             prompt_sha256=mugi_prompt_sha256(),
             rrf_k=config.rrf_k,
+            base_seed=config.base_seed,
         ),
         reciprocal_rank_fusion,
     )
@@ -1063,8 +1112,9 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             min_p=config.hyde_min_p,
             presence_penalty=config.hyde_presence_penalty,
             repetition_penalty=config.hyde_repetition_penalty,
-            seed=config.hyde_seed,
+            seed=config.hyde_seed + config.base_seed,
             enable_thinking=config.hyde_enable_thinking,
+            base_seed=config.base_seed,
         ),
     )
     b1w = B1WRetriever(bm25, dense, config.rrf_k)
@@ -1088,7 +1138,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             min_p=config.ar1_min_p,
             presence_penalty=config.ar1_presence_penalty,
             repetition_penalty=config.ar1_repetition_penalty,
-            seed=config.ar1_seed,
+            seed=config.ar1_seed + config.base_seed,
             enable_thinking=config.ar1_enable_thinking,
             llm_artifact_path=config.llm_artifact_path,
             llm_artifact_size_bytes=config.llm_artifact_size_bytes,
@@ -1117,7 +1167,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             min_p=config.ar1_qa_min_p,
             presence_penalty=config.ar1_qa_presence_penalty,
             repetition_penalty=config.ar1_qa_repetition_penalty,
-            seed=config.ar1_qa_seed,
+            seed=config.ar1_qa_seed + config.base_seed,
             enable_thinking=config.ar1_qa_enable_thinking,
             llm_artifact_path=config.llm_artifact_path,
             llm_artifact_size_bytes=config.llm_artifact_size_bytes,

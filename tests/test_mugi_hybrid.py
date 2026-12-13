@@ -147,6 +147,7 @@ def make_paired_sources(
     write_standard_artifacts(bm25_dir, "MuGI", bm25_predictions, bm25_traces)
     bm25_manifest = {
         "systems": ["MuGI"],
+        "evaluation": {"base_seed": 0},
         "models": {
             "llm_artifact": fingerprint,
             "mugi": {
@@ -180,6 +181,7 @@ def make_paired_sources(
     )
     dense_manifest = {
         "systems": ["MuGI-Dense-Jina"],
+        "evaluation": {"base_seed": 0},
         "models": {
             "llm_artifact": fingerprint,
             "dense": {"revision": "fixed-dense-revision"},
@@ -364,75 +366,16 @@ def test_registration_has_no_qrels_or_retriever_backends(benchmark_config) -> No
     assert not hasattr(target, "reranker")
 
 
-def test_target_only_runner_integration_and_source_manifest(
+def test_target_only_runner_rejects_standalone_artifact_reuse(
     benchmark_config, tmp_path: Path
 ) -> None:
-    queries = ("Одинаковый вопрос", "Второй вопрос")
-    settings, _, _ = make_paired_sources(
-        tmp_path,
-        queries,
-        bm25_rankings=[["a", "b"], ["c", "a"]],
-        dense_rankings=[["b", "c"], ["a", "b"]],
-    )
+    settings, _, _ = make_paired_sources(tmp_path)
     retriever = MuGIHybridRRFRetriever(settings, reciprocal_rank_fusion)
-    benchmark_config = benchmark_config.model_copy(
-        update={
-            "mugi_hybrid_bm25_source_run_dir": settings.bm25_source_run_dir,
-            "mugi_hybrid_dense_source_run_dir": settings.dense_source_run_dir,
-            "llm_artifact_path": settings.mugi_config.llm_artifact_path,
-            "llm_artifact_size_bytes": settings.mugi_config.llm_artifact_size_bytes,
-            "llm_artifact_sha256": settings.mugi_config.llm_artifact_sha256,
-        }
-    )
-
-    destination = run_evaluation(
-        benchmark_config,
-        system_names=["MuGI-Hybrid-RRF"],
-        run_dir=tmp_path / "hybrid_smoke",
-        system_registry={"MuGI-Hybrid-RRF": retriever},
-        reranker=IdentityReranker(),
-    )
-
-    predictions = [
-        json.loads(line)
-        for line in (destination / "predictions.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert len(predictions) == 2
-    assert all(row["system"] == "MuGI-Hybrid-RRF" for row in predictions)
-    assert all(len(row["candidate_chunk_ids"]) == 3 for row in predictions)
-    traces = [
-        json.loads(line)
-        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert all(row["technical_failure"] is None for row in traces)
-    assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
-    assert all(row["retriever_trace"]["internal_reranker_calls"] == 0 for row in traces)
-    assert all(row["latency_ms"]["retrieval_source"] == 375.0 for row in traces)
-    assert all(
-        row["latency_ms"]["retrieval"]
-        == pytest.approx(
-            row["latency_ms"]["retrieval_own"]
-            + row["latency_ms"]["retrieval_source"]
+    with pytest.raises(ValueError, match="disk reuse is forbidden"):
+        run_evaluation(
+            benchmark_config,
+            system_names=["MuGI-Hybrid-RRF"],
+            run_dir=tmp_path / "hybrid_smoke",
+            system_registry={"MuGI-Hybrid-RRF": retriever},
+            reranker=IdentityReranker(),
         )
-        for row in traces
-    )
-    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
-    hybrid = manifest["retrieval"]["mugi_hybrid_rrf"]
-    assert hybrid["rrf_k"] == 60
-    assert hybrid["limit"] == 60
-    assert hybrid["tie_breaking"] == "canonical-chunk-id"
-    assert hybrid["new_llm_calls"] == 0
-    assert hybrid["internal_reranker"] is False
-    assert hybrid["union_recall_used_for_comparison"] is False
-    sources = hybrid["source_artifacts"]
-    assert sources["query_count"] == 2
-    assert sources["bm25_source"]["pool_sizes"]["mean"] == 2.0
-    assert sources["dense_source"]["pool_sizes"]["mean"] == 2.0
-    assert sources["bm25_source"]["predictions_sha256"] == file_sha256(
-        settings.bm25_source_run_dir / "predictions.jsonl"
-    )
-    assert sources["dense_source"]["manifest_sha256"] == file_sha256(
-        settings.dense_source_run_dir / "manifest.json"
-    )
-    assert sources["dense_source"]["dense_revision"] == "fixed-dense-revision"
-    assert sources["accepted_generations"]["identities_and_seeds_match"] is True

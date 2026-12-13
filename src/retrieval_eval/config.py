@@ -19,6 +19,7 @@ class EvalConfig(BaseModel):
     qrels_path: Path = Path("var/benchmark/final/qrels.jsonl")
     benchmark_manifest_path: Path = Path("var/benchmark/final/manifest.json")
     output_dir: Path = Path("var/benchmark/final/evaluation/retrieval")
+    base_seed: int = Field(default=0, ge=0, le=2)
     candidate_k: int = Field(default=60, ge=1, le=60)
     rrf_k: int = Field(default=60, ge=0)
     bm25_k1: float = Field(default=0.9, ge=0)

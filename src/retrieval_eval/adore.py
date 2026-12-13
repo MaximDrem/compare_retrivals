@@ -10,6 +10,8 @@ from typing import Mapping, Sequence
 
 import requests
 
+from retrieval_eval.provenance import finish_call_record, start_call_record
+
 
 ADORE_REFERENCE_COMMIT = "288e9897af910f18934adb924034318406ea680e"
 ADORE_QUERYGYM_COMMIT = "e355bdd26dc43aba90c4440d5c14ad6c9748a2f8"
@@ -96,6 +98,7 @@ class ADORESettings:
     presence_penalty: float = 1.5
     repetition_penalty: float = 1.0
     enable_thinking: bool = False
+    base_seed: int = 0
 
 
 @dataclass(frozen=True)
@@ -278,6 +281,7 @@ def adore_call_seed(
     call_index: int,
     retry: int = 0,
     chunk_id: str | None = None,
+    base_seed: int = 0,
 ) -> int:
     identity = {
         "query": query,
@@ -288,7 +292,8 @@ def adore_call_seed(
         "chunk_id": chunk_id,
     }
     serialized = json.dumps(identity, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    return int.from_bytes(hashlib.sha256(serialized).digest()[:8], "big") & 0x7FFFFFFF
+    digest = int.from_bytes(hashlib.sha256(serialized).digest()[:8], "big")
+    return (digest + base_seed) & 0x7FFFFFFF
 
 
 class LlamaCppADOREClient:
@@ -296,6 +301,7 @@ class LlamaCppADOREClient:
         self.config = config
         self._post = post or requests.post
         self.call_records: list[dict] = []
+        self.provenance_records: list[dict] = []
         self._records_lock = threading.Lock()
 
     def complete(
@@ -305,36 +311,43 @@ class LlamaCppADOREClient:
         stage: str,
         identity: dict,
     ) -> str:
-        seed = adore_call_seed(**identity)
+        seed = adore_call_seed(**identity, base_seed=self.config.base_seed)
+        request_payload = {
+            "model": self.config.model,
+            "messages": messages,
+            "n": 1,
+            "max_tokens": max_tokens,
+            "temperature": self.config.temperature,
+            "top_p": self.config.top_p,
+            "top_k": self.config.top_k,
+            "min_p": self.config.min_p,
+            "presence_penalty": self.config.presence_penalty,
+            "repeat_penalty": self.config.repetition_penalty,
+            "seed": seed,
+            "chat_template_kwargs": {
+                "enable_thinking": self.config.enable_thinking
+            },
+            "stream": False,
+        }
+        provenance = start_call_record(
+            "ADORE", identity, request_payload, base_seed=self.config.base_seed
+        )
         with self._records_lock:
             self.call_records.append({**identity, "seed": seed})
+            self.provenance_records.append(provenance)
         response = self._post(
             self.config.endpoint,
             headers={"Content-Type": "application/json"},
-            json={
-                "model": self.config.model,
-                "messages": messages,
-                "n": 1,
-                "max_tokens": max_tokens,
-                "temperature": self.config.temperature,
-                "top_p": self.config.top_p,
-                "top_k": self.config.top_k,
-                "min_p": self.config.min_p,
-                "presence_penalty": self.config.presence_penalty,
-                "repeat_penalty": self.config.repetition_penalty,
-                "seed": seed,
-                "chat_template_kwargs": {
-                    "enable_thinking": self.config.enable_thinking
-                },
-                "stream": False,
-            },
+            json=request_payload,
             timeout=self.config.timeout_seconds,
         )
+        provenance["http_status"] = response.status_code
         if response.status_code != 200:
             raise RuntimeError(
                 f"ADORE {stage} HTTP {response.status_code}: {response.text[:500]}"
             )
         payload = response.json()
+        finish_call_record(provenance, response.status_code, payload)
         choices = payload.get("choices")
         if not isinstance(choices, list) or len(choices) != 1:
             raise RuntimeError(f"ADORE {stage} response has an unexpected choice count")

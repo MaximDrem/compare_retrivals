@@ -125,6 +125,7 @@ def make_source_artifact(tmp_path: Path, queries=("запрос",)):
     }
     source_manifest = {
         "systems": ["Query2doc"],
+        "evaluation": {"base_seed": 0},
         "models": {
             "llm_artifact": model_fingerprint,
             "query2doc": {
@@ -277,69 +278,22 @@ def test_registration_shares_dense_jina_without_qrels(benchmark_config) -> None:
     assert not hasattr(target.settings, "coverage_path")
 
 
-def test_target_only_runner_integration_and_source_manifest(
+def test_target_only_runner_rejects_standalone_artifact_reuse(
     benchmark_config, tmp_path: Path
 ) -> None:
-    queries = ("Одинаковый вопрос", "Второй вопрос")
-    settings, _ = make_source_artifact(tmp_path, queries)
+    settings, _ = make_source_artifact(tmp_path)
     store = ChunkDatabase.load(benchmark_config.chunks_path)
-    dense = FakeDense([chunk.id for chunk in store.chunks])
-    retriever = Query2docDenseRetriever(dense, settings)
-    benchmark_config = benchmark_config.model_copy(
-        update={
-            "query2doc_dense_source_run_dir": settings.source_run_dir,
-            "llm_artifact_path": settings.llm_artifact_path,
-            "llm_artifact_size_bytes": settings.llm_artifact_size_bytes,
-            "llm_artifact_sha256": settings.llm_artifact_sha256,
-        }
+    retriever = Query2docDenseRetriever(
+        FakeDense([chunk.id for chunk in store.chunks]), settings
     )
-
-    destination = run_evaluation(
-        benchmark_config,
-        system_names=["Query2doc-Dense-Jina"],
-        run_dir=tmp_path / "dense_smoke",
-        system_registry={"Query2doc-Dense-Jina": retriever},
-        reranker=IdentityReranker(),
-    )
-
-    predictions = [
-        json.loads(line)
-        for line in (destination / "predictions.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert len(predictions) == 2
-    assert all(row["system"] == "Query2doc-Dense-Jina" for row in predictions)
-    assert all(len(row["candidate_chunk_ids"]) == len(store.chunks) for row in predictions)
-    traces = [
-        json.loads(line)
-        for line in (destination / "traces.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert all(row["technical_failure"] is None for row in traces)
-    assert all(row["retriever_trace"]["llm_calls"] == 0 for row in traces)
-    assert all(row["latency_ms"]["retrieval_source"] == 75.0 for row in traces)
-    assert all(
-        row["latency_ms"]["retrieval"]
-        == pytest.approx(
-            row["latency_ms"]["retrieval_own"]
-            + row["latency_ms"]["retrieval_source"]
+    with pytest.raises(ValueError, match="disk reuse is forbidden"):
+        run_evaluation(
+            benchmark_config,
+            system_names=["Query2doc-Dense-Jina"],
+            run_dir=tmp_path / "dense_smoke",
+            system_registry={"Query2doc-Dense-Jina": retriever},
+            reranker=IdentityReranker(),
         )
-        for row in traces
-    )
-    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
-    dense_manifest = manifest["retrieval"]["query2doc_dense_jina"]
-    assert dense_manifest["backend"] == "shared-dense-jina-faiss"
-    assert dense_manifest["new_llm_calls"] == 0
-    assert dense_manifest["source_generation_artifact"] == {
-        "paired_system": "Query2doc",
-        "run_dir": str(settings.source_run_dir),
-        "query_count": 2,
-        "manifest_sha256": file_sha256(settings.source_run_dir / "manifest.json"),
-        "traces_sha256": file_sha256(settings.source_run_dir / "traces.jsonl"),
-        "config_sha256": file_sha256(settings.source_run_dir / "config.yaml"),
-        "prompt_sha256": query2doc_prompt_sha256(),
-        "model_artifact_sha256": settings.llm_artifact_sha256,
-    }
-    assert dense_manifest["generation"]["seed"] == 0
-    assert manifest["models"]["llm_artifact"]["sha256"] == settings.llm_artifact_sha256
 
 
 def test_common_run_reuses_query2doc_generation_without_paired_disk_run(

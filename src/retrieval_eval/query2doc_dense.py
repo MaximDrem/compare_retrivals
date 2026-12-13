@@ -22,7 +22,7 @@ class Query2docDenseSettings:
     llm_artifact_path: str | None
     llm_artifact_size_bytes: int | None
     llm_artifact_sha256: str | None
-
+    base_seed: int = 0
 
 @dataclass(frozen=True)
 class AcceptedGeneration:
@@ -84,6 +84,8 @@ class Query2docGenerationArtifact:
     def _validate_source(self, source_manifest: dict, traces_path: Path) -> None:
         if source_manifest.get("systems") != ["Query2doc"]:
             raise ValueError("Generation artifact must come from a Query2doc-only run")
+        if source_manifest.get("evaluation", {}).get("base_seed") != self.settings.base_seed:
+            raise ValueError("Query2doc source base_seed does not match dependent lineage")
         models = source_manifest.get("models", {})
         expected_artifact = {
             "path": self.settings.llm_artifact_path,
@@ -241,6 +243,8 @@ class Query2docDenseRetriever:
     def bind_in_run_source(self, source: InRunSource) -> None:
         if source.system != "Query2doc":
             raise ValueError("Query2doc-Dense-Jina requires an in-run Query2doc source")
+        if source.base_seed != self.settings.base_seed:
+            raise ValueError("Query2doc-Dense-Jina cannot reuse a different base_seed")
         self.in_run_source = source
 
     def _generation(self, query: str) -> AcceptedGeneration:

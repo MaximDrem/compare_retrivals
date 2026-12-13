@@ -94,6 +94,9 @@ SYSTEM_NAMES = (
     "AR-1",
     "AR-1-QA",
 )
+PRIMARY_FULL_SYSTEM_NAMES = tuple(
+    name for name in SYSTEM_NAMES if name not in {"AR-1", "AR-1-QA"}
+)
 METRIC_NAMES = ("Final_Recall@60", "Recall@10", "nDCG@10", "Hit@10")
 
 
@@ -397,6 +400,21 @@ def _bind_in_run_sources(
     bind("Query2doc-Dense-Jina", "Query2doc")
     bind("CSQE-Dense-Jina", "CSQE")
     bind("MuGI-Dense-Jina", "MuGI")
+    for target, source in (
+        ("Query2doc-Dense-Jina", "Query2doc"),
+        ("CSQE-Dense-Jina", "CSQE"),
+        ("MuGI-Dense-Jina", "MuGI"),
+    ):
+        if target in selected and source not in selected:
+            raise ValueError(f"{target} requires {source} in the same run; disk reuse is forbidden")
+    if "MuGI-Hybrid-RRF" in selected and not {
+        "MuGI",
+        "MuGI-Dense-Jina",
+    } <= selected:
+        raise ValueError(
+            "MuGI-Hybrid-RRF requires MuGI and MuGI-Dense-Jina in the same run; "
+            "disk reuse is forbidden"
+        )
     if {"MuGI", "MuGI-Dense-Jina", "MuGI-Hybrid-RRF"} <= selected:
         for source in ("MuGI", "MuGI-Dense-Jina"):
             if positions[source] >= positions["MuGI-Hybrid-RRF"]:
@@ -441,6 +459,7 @@ def run_evaluation(
     raw_config: bytes | None = None,
     system_registry: Mapping[str, Retriever] | None = None,
     reranker: Reranker | None = None,
+    runtime_metadata: dict | None = None,
 ) -> Path:
     if not system_names or len(system_names) != len(set(system_names)):
         raise ValueError("Systems must be a non-empty unique sequence")
@@ -455,7 +474,13 @@ def run_evaluation(
     if missing:
         raise ValueError(f"Systems missing from registry: {sorted(missing)}")
     common_reranker = reranker or JinaReranker(config)
-    in_run_sources = {name: InRunSource(name) for name in system_names}
+    provenance_offsets = {
+        name: len(getattr(registry[name], "provenance_records", []))
+        for name in system_names
+    }
+    in_run_sources = {
+        name: InRunSource(name, config.base_seed) for name in system_names
+    }
     _bind_in_run_sources(registry, system_names, in_run_sources)
     queries = [group.query for group in benchmark.groups]
     for name in system_names:
@@ -509,11 +534,23 @@ def run_evaluation(
     predictions_path = destination / "predictions.jsonl"
     traces_path = destination / "traces.jsonl"
     per_query_path = destination / "per_query_metrics.jsonl"
+    llm_calls_path = destination / "llm_calls.jsonl"
     metrics_path = destination / "metrics.json"
     config_path = destination / "config.yaml"
     write_jsonl(predictions_path, predictions)
     write_jsonl(traces_path, traces)
     write_jsonl(per_query_path, per_query)
+    llm_call_records = [
+        record
+        for name in system_names
+        for record in getattr(registry[name], "provenance_records", [])[
+            provenance_offsets[name] :
+        ]
+    ]
+    llm_call_records.sort(
+        key=lambda record: json.dumps(record, ensure_ascii=False, sort_keys=True)
+    )
+    write_jsonl(llm_calls_path, llm_call_records)
     summary = {
         "schema_version": 1,
         "primary_metric": "Final_Recall@60",
@@ -522,6 +559,7 @@ def run_evaluation(
             "question_status": "answerable",
             "query_groups": len(benchmark.groups),
             "limit": limit,
+            "base_seed": config.base_seed,
             "final_cutoff": 60,
             "early_cutoff": 10,
         },
@@ -687,7 +725,14 @@ def run_evaluation(
         ).encode("utf-8")
     config_path.write_bytes(raw_config)
 
-    artifact_paths = [predictions_path, traces_path, per_query_path, metrics_path, config_path]
+    artifact_paths = [
+        predictions_path,
+        traces_path,
+        per_query_path,
+        llm_calls_path,
+        metrics_path,
+        config_path,
+    ]
     input_paths = {
         "chunks": config.chunks_path,
         "faiss_index": config.faiss_index_path,
@@ -757,6 +802,12 @@ def run_evaluation(
         "git_dirty": _git_dirty(config.project_root),
         "source_sha256": _source_hashes(config.project_root),
         "python": platform.python_version(),
+        "runtime": runtime_metadata or {},
+        "evaluation": {
+            "base_seed": config.base_seed,
+            "frozen_seed_schedule": [0, 1, 2],
+            "aggregation_unit": "unique-query macro within each base_seed",
+        },
         "systems": list(system_names),
         "models": {
             "llm_artifact": {
@@ -847,7 +898,7 @@ def run_evaluation(
                     "dry_multiplier": config.query2doc_dry_multiplier,
                     "dry_base": config.query2doc_dry_base,
                     "dry_allowed_length": config.query2doc_dry_allowed_length,
-                    "seed": config.query2doc_seed,
+                    "seed": config.query2doc_seed + config.base_seed,
                     "enable_thinking": config.query2doc_enable_thinking,
                     "reasoning_format": config.query2doc_reasoning_format,
                 },
@@ -874,7 +925,7 @@ def run_evaluation(
                     "dry_multiplier": config.query2doc_dry_multiplier,
                     "dry_base": config.query2doc_dry_base,
                     "dry_allowed_length": config.query2doc_dry_allowed_length,
-                    "seed": config.query2doc_seed,
+                    "seed": config.query2doc_seed + config.base_seed,
                     "enable_thinking": config.query2doc_enable_thinking,
                     "reasoning_format": config.query2doc_reasoning_format,
                 },
@@ -927,7 +978,7 @@ def run_evaluation(
                     "min_p": config.csqe_min_p,
                     "presence_penalty": config.csqe_presence_penalty,
                     "repetition_penalty": config.csqe_repetition_penalty,
-                    "seed": config.csqe_seed,
+                    "seed": config.csqe_seed + config.base_seed,
                     "enable_thinking": config.csqe_enable_thinking,
                 },
             },
@@ -967,7 +1018,7 @@ def run_evaluation(
                     "min_p": config.csqe_min_p,
                     "presence_penalty": config.csqe_presence_penalty,
                     "repetition_penalty": config.csqe_repetition_penalty,
-                    "seed": config.csqe_seed,
+                    "seed": config.csqe_seed + config.base_seed,
                     "enable_thinking": config.csqe_enable_thinking,
                 },
                 "adaptations": [
@@ -1033,7 +1084,8 @@ def run_evaluation(
                     "reformulator_max_tokens": config.adore_reformulator_max_tokens,
                     "judge_max_tokens": config.adore_judge_max_tokens,
                     "num_threads": config.adore_num_threads,
-                    "seed_strategy": "sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
+                    "base_seed": config.base_seed,
+                    "seed_strategy": "sha256-json-call-identity-first-8-bytes-plus-base-seed-masked-to-31-bits",
                     "call_identity_fields": [
                         "query",
                         "round_idx",
@@ -1143,7 +1195,7 @@ def run_evaluation(
                 "generation": {
                     "max_tokens": config.ar1_max_tokens,
                     "n_per_decision": config.ar1_num_generations,
-                    "base_seed": config.ar1_seed,
+                    "base_seed": config.ar1_seed + config.base_seed,
                     "seed_strategy": "base-seed-plus-sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
                     "call_identity_fields": [
                         "query",
@@ -1286,7 +1338,7 @@ def run_evaluation(
                     "agent_max_tokens": config.ar1_qa_max_tokens,
                     "qa_max_tokens": config.ar1_qa_qa_max_tokens,
                     "n_per_decision": config.ar1_qa_num_generations,
-                    "base_seed": config.ar1_qa_seed,
+                    "base_seed": config.ar1_qa_seed + config.base_seed,
                     "seed_strategy": "base-seed-plus-sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
                     "call_identity_fields": [
                         "query",
@@ -1345,7 +1397,7 @@ def run_evaluation(
                     "min_p": config.mugi_min_p,
                     "presence_penalty": config.mugi_presence_penalty,
                     "repetition_penalty": config.mugi_repetition_penalty,
-                    "seed": config.mugi_seed,
+                    "seed": config.mugi_seed + config.base_seed,
                     "enable_thinking": config.mugi_enable_thinking,
                 },
             },
@@ -1389,7 +1441,7 @@ def run_evaluation(
                     "min_p": config.mugi_min_p,
                     "presence_penalty": config.mugi_presence_penalty,
                     "repetition_penalty": config.mugi_repetition_penalty,
-                    "seed": config.mugi_seed,
+                    "seed": config.mugi_seed + config.base_seed,
                     "enable_thinking": config.mugi_enable_thinking,
                 },
                 "adaptations": [
@@ -1449,7 +1501,7 @@ def run_evaluation(
                     "min_p": config.hyde_min_p,
                     "presence_penalty": config.hyde_presence_penalty,
                     "repetition_penalty": config.hyde_repetition_penalty,
-                    "seed": config.hyde_seed,
+                    "seed": config.hyde_seed + config.base_seed,
                     "enable_thinking": config.hyde_enable_thinking,
                 },
             },

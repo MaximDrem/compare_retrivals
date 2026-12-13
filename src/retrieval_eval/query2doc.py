@@ -7,6 +7,8 @@ from typing import Sequence
 
 import requests
 
+from retrieval_eval.provenance import finish_call_record, start_call_record
+
 
 QUERY2DOC_SYSTEM_PROMPT = (
     "Сохраняй названия, номера, даты, термины и сокращения из вопроса. "
@@ -81,6 +83,7 @@ class Query2docSettings:
     seed: int = 0
     enable_thinking: bool = False
     reasoning_format: str = "deepseek"
+    base_seed: int = 0
 
 
 def build_query2doc_prompt(query: str) -> str:
@@ -125,41 +128,61 @@ class LlamaCppQuery2docGenerator:
     def __init__(self, config: Query2docSettings, post=None):
         self.config = config
         self._post = post or requests.post
+        self.provenance_records: list[dict] = []
 
     def generate(self, query: str) -> list[str]:
+        request_payload = {
+            "model": self.config.model,
+            "messages": [
+                {"role": "system", "content": QUERY2DOC_SYSTEM_PROMPT},
+                {"role": "user", "content": build_query2doc_prompt(query)},
+            ],
+            "n": self.config.num_pseudo_documents,
+            "max_tokens": self.config.max_tokens,
+            "temperature": self.config.temperature,
+            "top_p": self.config.top_p,
+            "top_k": self.config.top_k,
+            "min_p": self.config.min_p,
+            "presence_penalty": self.config.presence_penalty,
+            "repeat_penalty": self.config.repetition_penalty,
+            "dry_multiplier": self.config.dry_multiplier,
+            "dry_base": self.config.dry_base,
+            "dry_allowed_length": self.config.dry_allowed_length,
+            "seed": self.config.seed,
+            "chat_template_kwargs": {
+                "enable_thinking": self.config.enable_thinking
+            },
+            "stream": False,
+        }
+        identity = {
+            "query": query,
+            "step": "generation",
+            "role": "query2doc",
+            "call_index": 0,
+            "retry": 0,
+            "chunk_id": None,
+        }
+        record = start_call_record(
+            "Query2doc",
+            identity,
+            request_payload,
+            base_seed=self.config.base_seed,
+            reasoning_format=self.config.reasoning_format,
+        )
+        self.provenance_records.append(record)
         response = self._post(
             self.config.endpoint,
             headers={"Content-Type": "application/json"},
-            json={
-                "model": self.config.model,
-                "messages": [
-                    {"role": "system", "content": QUERY2DOC_SYSTEM_PROMPT},
-                    {"role": "user", "content": build_query2doc_prompt(query)},
-                ],
-                "n": self.config.num_pseudo_documents,
-                "max_tokens": self.config.max_tokens,
-                "temperature": self.config.temperature,
-                "top_p": self.config.top_p,
-                "top_k": self.config.top_k,
-                "min_p": self.config.min_p,
-                "presence_penalty": self.config.presence_penalty,
-                "repeat_penalty": self.config.repetition_penalty,
-                "dry_multiplier": self.config.dry_multiplier,
-                "dry_base": self.config.dry_base,
-                "dry_allowed_length": self.config.dry_allowed_length,
-                "seed": self.config.seed,
-                "chat_template_kwargs": {
-                    "enable_thinking": self.config.enable_thinking
-                },
-                "stream": False,
-            },
+            json=request_payload,
             timeout=self.config.timeout_seconds,
         )
+        record["http_status"] = response.status_code
         if response.status_code != 200:
             raise RuntimeError(
                 f"Query2doc HTTP {response.status_code}: {response.text[:500]}"
             )
         payload = response.json()
+        finish_call_record(record, response.status_code, payload)
         choices = payload.get("choices")
         if not isinstance(choices, list) or len(choices) != self.config.num_pseudo_documents:
             raise RuntimeError("Query2doc response has an unexpected number of choices")

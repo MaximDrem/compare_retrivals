@@ -25,6 +25,7 @@ class MuGIHybridSettings:
     mugi_config: MuGISettings
     prompt_sha256: str
     rrf_k: int = 60
+    base_seed: int = 0
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,8 @@ class MuGIHybridArtifacts:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest.get("systems") != [system]:
             raise ValueError(f"MuGI-Hybrid source must be a {system}-only run")
+        if manifest.get("evaluation", {}).get("base_seed") != self.settings.base_seed:
+            raise ValueError(f"{system} source base_seed does not match dependent lineage")
         config = self.settings.mugi_config
         expected_fingerprint = {
             "path": config.llm_artifact_path,
@@ -288,6 +291,8 @@ class MuGIHybridRRFRetriever:
     ) -> None:
         if bm25_source.system != "MuGI" or dense_source.system != "MuGI-Dense-Jina":
             raise ValueError("MuGI-Hybrid-RRF requires in-run MuGI and MuGI-Dense-Jina")
+        if {bm25_source.base_seed, dense_source.base_seed} != {self.settings.base_seed}:
+            raise ValueError("MuGI-Hybrid-RRF cannot reuse a different base_seed")
         self.in_run_bm25_source = bm25_source
         self.in_run_dense_source = dense_source
 

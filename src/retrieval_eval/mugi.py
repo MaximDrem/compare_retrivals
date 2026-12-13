@@ -8,6 +8,8 @@ from typing import Sequence
 
 import requests
 
+from retrieval_eval.provenance import finish_call_record, start_call_record
+
 from retrieval_eval.io import file_sha256
 
 
@@ -44,6 +46,7 @@ class MuGISettings:
     llm_artifact_path: str | None = None
     llm_artifact_size_bytes: int | None = None
     llm_artifact_sha256: str | None = None
+    base_seed: int = 0
 
 
 def build_mugi_messages(query: str) -> list[dict[str, str]]:
@@ -142,38 +145,54 @@ class LlamaCppMuGIGenerator:
     def __init__(self, config: MuGISettings, post=None):
         self.config = config
         self._post = post or requests.post
+        self.provenance_records: list[dict] = []
 
     def generate(self, query: str) -> list[str]:
         messages = build_mugi_messages(query)
         references = []
         for reference_index in range(self.config.num_pseudo_references):
+            request_payload = {
+                "model": self.config.model,
+                "messages": messages,
+                "n": 1,
+                "max_tokens": self.config.max_tokens,
+                "temperature": self.config.temperature,
+                "top_p": self.config.top_p,
+                "top_k": self.config.top_k,
+                "min_p": self.config.min_p,
+                "presence_penalty": self.config.presence_penalty,
+                "repeat_penalty": self.config.repetition_penalty,
+                "seed": self.config.seed + reference_index,
+                "chat_template_kwargs": {
+                    "enable_thinking": self.config.enable_thinking
+                },
+                "stream": False,
+            }
+            identity = {
+                "query": query,
+                "step": "generation",
+                "role": "mugi",
+                "call_index": reference_index,
+                "retry": 0,
+                "chunk_id": None,
+            }
+            record = start_call_record(
+                "MuGI", identity, request_payload, base_seed=self.config.base_seed
+            )
+            self.provenance_records.append(record)
             response = self._post(
                 self.config.endpoint,
                 headers={"Content-Type": "application/json"},
-                json={
-                    "model": self.config.model,
-                    "messages": messages,
-                    "n": 1,
-                    "max_tokens": self.config.max_tokens,
-                    "temperature": self.config.temperature,
-                    "top_p": self.config.top_p,
-                    "top_k": self.config.top_k,
-                    "min_p": self.config.min_p,
-                    "presence_penalty": self.config.presence_penalty,
-                    "repeat_penalty": self.config.repetition_penalty,
-                    "seed": self.config.seed + reference_index,
-                    "chat_template_kwargs": {
-                        "enable_thinking": self.config.enable_thinking
-                    },
-                    "stream": False,
-                },
+                json=request_payload,
                 timeout=self.config.timeout_seconds,
             )
+            record["http_status"] = response.status_code
             if response.status_code != 200:
                 raise RuntimeError(
                     f"MuGI HTTP {response.status_code}: {response.text[:500]}"
                 )
             payload = response.json()
+            finish_call_record(record, response.status_code, payload)
             choices = payload.get("choices")
             if not isinstance(choices, list) or len(choices) != 1:
                 raise RuntimeError("MuGI response has an unexpected number of choices")
