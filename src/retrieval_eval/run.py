@@ -18,6 +18,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--base-seed", type=int, choices=(0, 1, 2))
     parser.add_argument("--run-id")
+    parser.add_argument("--no-progress", action="store_true")
     return parser.parse_args()
 
 
@@ -42,6 +43,7 @@ def main() -> None:
         run_dir=run_dir,
         raw_config=raw_config,
         runtime_metadata={"llama_cpp": capture_llama_runtime(config.query2doc_endpoint)},
+        progress=not args.no_progress,
     )
     metrics = json.loads((destination / "metrics.json").read_text(encoding="utf-8"))
     print(json.dumps({"run_dir": str(destination), "metrics": metrics}, ensure_ascii=False))

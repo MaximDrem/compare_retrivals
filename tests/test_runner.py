@@ -129,6 +129,25 @@ def test_source_retrieval_latency_is_added_once_to_retrieval_and_total(
     )
 
 
+def test_tqdm_progress_reports_system_and_completed_groups(
+    benchmark_config, tmp_path: Path, capsys
+) -> None:
+    benchmark = load_benchmark(benchmark_config)
+    retriever = FakeRetriever({benchmark.groups[0].query: ["a"], "Второй вопрос": ["c"]})
+    run_evaluation(
+        benchmark_config,
+        system_names=["BM25"],
+        run_dir=tmp_path / "progress",
+        system_registry={"BM25": retriever},
+        reranker=ReverseReranker(),
+        progress=True,
+    )
+    captured = capsys.readouterr()
+    assert "Systems" in captured.err
+    assert "BM25" in captured.err
+    assert "2/2" in captured.err
+
+
 def test_invalid_output_is_a_technical_failure_and_run_continues(benchmark_config, tmp_path: Path) -> None:
     benchmark = load_benchmark(benchmark_config)
     retriever = FakeRetriever({benchmark.groups[0].query: ["a", "a"], "Второй вопрос": ["c"]})

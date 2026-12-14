@@ -308,6 +308,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/retrieval_eval.yaml")
     parser.add_argument("--run-prefix", required=True)
+    parser.add_argument("--no-progress", action="store_true")
     args = parser.parse_args()
     config, _ = load_config(args.config)
     runtime = capture_llama_runtime(config.query2doc_endpoint)
@@ -319,32 +320,58 @@ def main() -> None:
     existing = [str(path) for path in destinations if path.exists()]
     if existing:
         raise FileExistsError(f"Full protocol destinations already exist: {existing}")
-    for item in plan:
-        subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "retrieval_eval.run",
-                "--config",
-                args.config,
-                "--systems",
-                ",".join(item["systems"]),
-                "--base-seed",
-                str(item["base_seed"]),
-                "--run-id",
-                item["run_id"],
-            ],
-            check=True,
+    for stage_index, item in enumerate(plan, 1):
+        print(
+            json.dumps(
+                {
+                    "status": "stage_start",
+                    "stage": stage_index,
+                    "total_stages": len(plan),
+                    "run_id": item["run_id"],
+                    "base_seed": item["base_seed"],
+                    "systems": len(item["systems"]),
+                }
+            ),
+            flush=True,
         )
+        command = [
+            sys.executable,
+            "-m",
+            "retrieval_eval.run",
+            "--config",
+            args.config,
+            "--systems",
+            ",".join(item["systems"]),
+            "--base-seed",
+            str(item["base_seed"]),
+            "--run-id",
+            item["run_id"],
+        ]
+        if args.no_progress:
+            command.append("--no-progress")
+        subprocess.run(command, check=True)
         validate_completed_run(
             item["run_dir"], config, item["systems"], item["base_seed"]
         )
+        print(
+            json.dumps(
+                {
+                    "status": "stage_complete",
+                    "stage": stage_index,
+                    "total_stages": len(plan),
+                    "run_id": item["run_id"],
+                }
+            ),
+            flush=True,
+        )
     seed_dirs = [item["run_dir"] for item in plan[1:]]
+    print(json.dumps({"status": "aggregating_seed_runs"}), flush=True)
     write_seed_aggregate(seed_dirs, aggregate_dir)
+    print(json.dumps({"status": "writing_full_report"}), flush=True)
     write_full_report(
         report_dir, plan[0]["run_dir"], aggregate_dir, seed_dirs, runtime
     )
-    print(json.dumps({"status": "complete", "report_dir": str(report_dir)}))
+    print(json.dumps({"status": "complete", "report_dir": str(report_dir)}), flush=True)
 
 
 if __name__ == "__main__":

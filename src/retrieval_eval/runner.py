@@ -17,6 +17,7 @@ from typing import Mapping, Sequence
 
 import numpy as np
 import yaml
+from tqdm import tqdm
 
 from common.chunk_store import ChunkDatabase
 from retrieval_eval.adore import (
@@ -465,6 +466,7 @@ def run_evaluation(
     system_registry: Mapping[str, Retriever] | None = None,
     reranker: Reranker | None = None,
     runtime_metadata: dict | None = None,
+    progress: bool = False,
 ) -> Path:
     run_started = time.perf_counter()
     if not system_names or len(system_names) != len(set(system_names)):
@@ -517,8 +519,37 @@ def run_evaluation(
     traces = []
     per_query = []
     evaluation_started = time.perf_counter()
-    for system_name in system_names:
+    systems_progress = (
+        tqdm(
+            system_names,
+            desc="Systems",
+            unit="system",
+            position=0,
+            dynamic_ncols=True,
+            mininterval=1.0,
+        )
+        if progress
+        else None
+    )
+    if progress:
+        tqdm.write(f"Run directory: {destination}")
+    total_failures = 0
+    for system_name in systems_progress if progress else system_names:
         retriever = registry[system_name]
+        group_progress = (
+            tqdm(
+                total=len(benchmark.groups),
+                desc=system_name,
+                unit="group",
+                position=1,
+                leave=True,
+                dynamic_ncols=True,
+                mininterval=1.0,
+            )
+            if progress
+            else None
+        )
+        system_failures = 0
 
         def evaluate(group):
             return _evaluate_group(
@@ -531,35 +562,56 @@ def run_evaluation(
                 reranker_lock,
             )
 
+        executor = None
         if (
             system_name in {"Query2doc", "ADORE"}
             and config.parallel_query_workers > 1
         ):
-            with ThreadPoolExecutor(
-                max_workers=config.parallel_query_workers
-            ) as executor:
-                group_results = list(executor.map(evaluate, benchmark.groups))
+            executor = ThreadPoolExecutor(max_workers=config.parallel_query_workers)
+            group_results = executor.map(evaluate, benchmark.groups)
         else:
-            group_results = [evaluate(group) for group in benchmark.groups]
-        for group, (prediction, trace, query_metrics) in zip(
-            benchmark.groups, group_results
-        ):
-            prediction["system"] = system_name
-            trace["system"] = system_name
-            query_metrics["system"] = system_name
-            if trace["technical_failure"] is None:
-                in_run_sources[system_name].record(
-                    EvaluationRecord(
-                        query=group.query,
-                        candidate_chunk_ids=tuple(prediction["candidate_chunk_ids"]),
-                        retriever_trace=trace.get("retriever_trace", {}),
-                        retrieval_latency_ms=trace["latency_ms"]["retrieval"],
+            group_results = map(evaluate, benchmark.groups)
+        try:
+            for group, (prediction, trace, query_metrics) in zip(
+                benchmark.groups, group_results
+            ):
+                prediction["system"] = system_name
+                trace["system"] = system_name
+                query_metrics["system"] = system_name
+                if trace["technical_failure"] is None:
+                    in_run_sources[system_name].record(
+                        EvaluationRecord(
+                            query=group.query,
+                            candidate_chunk_ids=tuple(prediction["candidate_chunk_ids"]),
+                            retriever_trace=trace.get("retriever_trace", {}),
+                            retrieval_latency_ms=trace["latency_ms"]["retrieval"],
+                        )
                     )
-                )
-            predictions.append(prediction)
-            traces.append(trace)
-            per_query.append(query_metrics)
+                else:
+                    system_failures += 1
+                    total_failures += 1
+                predictions.append(prediction)
+                traces.append(trace)
+                per_query.append(query_metrics)
+                if group_progress is not None:
+                    scheduler = getattr(retriever, "llm_scheduler", None)
+                    postfix = {"failed": system_failures}
+                    if scheduler is not None:
+                        snapshot = scheduler.snapshot()
+                        postfix["llm_done"] = snapshot["completed_calls"]
+                        postfix["llm_active"] = snapshot["active_calls"]
+                    group_progress.set_postfix(postfix, refresh=False)
+                    group_progress.update(1)
+        finally:
+            if executor is not None:
+                executor.shutdown(wait=True)
+            if group_progress is not None:
+                group_progress.close()
+        if systems_progress is not None:
+            systems_progress.set_postfix({"failed": total_failures}, refresh=False)
 
+    if systems_progress is not None:
+        systems_progress.close()
     predictions_path = destination / "predictions.jsonl"
     traces_path = destination / "traces.jsonl"
     per_query_path = destination / "per_query_metrics.jsonl"

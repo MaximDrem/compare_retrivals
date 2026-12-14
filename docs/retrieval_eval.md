@@ -11,6 +11,8 @@ PYTHONPATH=src python -m retrieval_eval.run --config configs/retrieval_eval.yaml
 
 `--limit` ограничивает число unique-query answerable groups, а не число исходных строк benchmark. Без `--limit` обрабатываются все группы. Необязательный `--run-id NAME` задаёт имя нового каталога в `output_dir`; существующий каталог не перезаписывается.
 
+CLI по умолчанию показывает tqdm progress по системам и завершённым groups, counters technical failures и completed/active LLM calls. `--no-progress` отключает вывод. `full_protocol` дополнительно печатает `stage_start`/`stage_complete` для deterministic и каждого seed.
+
 Модели загружаются из Hugging Face при первом использовании. Reference config фиксирует immutable `dense_revision` и `reranker_revision`; менять их следует только как отдельную смену экспериментального протокола. Для offline-запуска с заполненным cache установите `local_files_only: true`.
 
 ## Reference systems
@@ -42,7 +44,7 @@ PYTHONPATH=src python -m retrieval_eval.run --config configs/retrieval_eval.yaml
 - `nDCG@10`: graded DCG с gain `2^relevance - 1`, нормированный на идеальный ranking всех qrels группы.
 - `Hit@10`: 1, если в первых 10 есть хотя бы один положительный chunk.
 - Technical failures: ошибки retrieval, validation и rerank фиксируются отдельно; failed group получает нулевые retrieval-метрики, обработка остальных групп продолжается.
-- Latency: retrieval, rerank и total в миллисекундах; summary содержит mean, p50, p95 и max. Для `Query2doc-Dense-Jina`, `CSQE-Dense-Jina` и `MuGI-Dense-Jina` retrieval включает in-run или сохранённую artifact retrieval latency исходной LLM-системы и собственный dense этап; total дополнительно включает текущий общий rerank. `MuGI-Hybrid-RRF` наследует cumulative retrieval latency paired `MuGI-Dense-Jina` (в которую уже входит `MuGI`) и добавляет только собственный RRF, без повторного сложения `MuGI`. Поля `retrieval_own` и `retrieval_source` в traces и summary разделяют собственное и унаследованное время. Индексы и модели инициализируются один раз до timed evaluation; setup ошибки завершают запуск до обработки групп.
+- Latency: retrieval, rerank и total в миллисекундах; summary содержит mean, p50, p95 и max. Для `Query2doc-Dense-Jina`, `CSQE-Dense-Jina` и `MuGI-Dense-Jina` retrieval включает in-run или сохранённую artifact retrieval latency исходной LLM-системы и собственный dense этап; total дополнительно включает текущий общий rerank. `MuGI-Hybrid-RRF` наследует cumulative retrieval latency paired `MuGI-Dense-Jina` (в которую уже входит `MuGI`) и добавляет только собственный RRF, без повторного сложения `MuGI`. Поля `retrieval_own` и `retrieval_source` в traces и summary разделяют собственное и унаследованное время. При параллельном runtime per-query latency включает scheduler queue и ожидание common-reranker lock; cumulative dependent latency не обязана совпадать с wall time run. Индексы и модели инициализируются один раз до timed evaluation; setup ошибки завершают запуск до обработки групп.
 - Output sizes: число возвращённых candidate, принятых validation candidate и final IDs с той же агрегацией.
 
 Retriever не получает qrels, coverage или relevance: его интерфейс содержит только query и `top_k`, а built-in systems получают retriever-specific settings без benchmark paths. Frozen hashes `questions.jsonl`, `coverage.jsonl` и `qrels.jsonl` проверяются до запуска. Scorer получает final IDs отдельно от retrieval.
@@ -55,7 +57,7 @@ Retriever не получает qrels, coverage или relevance: его инт�
 - `traces.jsonl`: technical failure, latency и output sizes.
 - `per_query_metrics.jsonl`: четыре метрики для каждой system/group.
 - `llm_calls.jsonl`: canonical effective request и SHA-256, stable call identity, base seed и полный raw response до normalization/parsing для instrumented non-AR LLM-систем. HTTP headers и секреты не сохраняются.
-- `metrics.json`: unique-query macro summary и технические показатели.
+- `metrics.json`: unique-query macro summary, технические показатели, wall time, throughput и scheduler counters.
 - `config.yaml`: frozen effective CLI config, включая `base_seed`.
 - `manifest.json`: модели и параметры, llama.cpp runtime/build metadata, версии пакетов, git revision и dirty flag, hashes всех Python source files, corpus/input/config/artifact SHA-256 и dependent lineage. Поэтому untracked или modified executable source не маскируется под HEAD.
 

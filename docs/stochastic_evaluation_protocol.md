@@ -74,6 +74,44 @@ At `base_seed=0`, every legacy derivation is unchanged. Seeds 1 and 2 determinis
 
 Dependent systems require their source systems in the same run, earlier in system order, with the same base_seed. Runner rejects target-only and standalone disk reuse. In-run source manifests carry base_seed and query count. Generations or rankings from another seed or run are forbidden.
 
+## Accepted full-run decision
+
+The frozen runtime is **three client in-flight calls, server `-np 3 -c 147456`, 49152 tokens/slot, and `--spec-draft-n-max 2`**. The accepted np3/MTP2 pilot took 2269.03 seconds. np6/MTP4 took 2268.09 seconds and np3/MTP4 took 2269.60 seconds: neither change improved throughput, so they are development experiments only.
+
+The full protocol is prepared but has not been launched. One orchestrator performs, in order:
+
+1. one unlimited deterministic run for `BM25,BM25+RM3,Dense-Jina,B1W`;
+2. unlimited stochastic runs for the nine-system matrix at base seeds 0, 1 and 2;
+3. per-run runtime, completeness, scheduler, provenance and lineage validation;
+4. seed aggregation and the combined 13-system `full_metrics.json` report.
+
+AR-1 and AR-1-QA are excluded. Any technical failure, incomplete group, request/raw-response mismatch, scheduler violation or runtime change stops the protocol before the next stage. Existing destinations are never overwritten.
+
+Run only after explicit full-run confirmation:
+
+```bash
+JAVA_HOME="$PWD/jdk21" PATH="$PWD/jdk21/bin:$PATH" PYTHONPATH=src \
+  /home/maksi/retrival_comparison/venv/bin/python -m retrieval_eval.full_protocol \
+  --config configs/retrieval_eval.yaml \
+  --run-prefix full_primary_np3_mtp2
+```
+
+The command has no `--limit`: all answerable groups are required. The final report is `full_primary_np3_mtp2_report/full_metrics.json` under the configured evaluation output directory; per-run artifacts and the stochastic aggregate remain separate.
+
+## Frozen parallel runtime protocol
+
+All non-AR LLM systems in the primary matrix share one `LLMScheduler` with `llm_max_in_flight=3`. Independent client pools never bypass this semaphore. The scheduler rejects duplicate call identities and records started, completed, active, unique and maximum observed in-flight calls.
+
+- Query2doc and ADORE process up to three query groups concurrently. Outputs are committed in benchmark group order.
+- MuGI maps five references through the shared scheduler; HyDE maps eight hypothetical documents; CSQE maps KEQE and corpus extraction. Returned lists retain call-index order.
+- ADORE rounds and per-round dependencies remain sequential. Its existing reformulator/judge pools share the same global three-call limit.
+- Common reranker code and scores are unchanged. A lock serializes reranker calls when query groups run concurrently.
+- Dense encoding, dependent lineage and base_seed rules are unchanged.
+
+`metrics.json` and the manifest persist run wall time, evaluation wall time, unique groups/hour, system-group evaluations/hour, query/LLM concurrency and scheduler counters. Per-query latency includes queueing and reranker-lock waiting. Cumulative dependent latency is a sum of source and dependent stages and need not equal concurrent wall time.
+
+A single 32-group, base_seed=0 performance pilot must precede full evaluation. It checks at most three active calls, no duplicate/lost calls, same-run/same-seed lineage, zero new technical failures, wall time, throughput and request/raw-response completeness. It is a performance/protocol pilot, not a controlled quality comparison. Continuous batching may change generations at unchanged seeds. Serial metrics are development history only; if the pilot is accepted, all final stochastic seeds use this same frozen scheduler.
+
 ## Full evaluation design
 
 Primary stochastic matrix, in required dependency order:
@@ -108,5 +146,7 @@ Before reporting full results:
 - no target was selected or discarded based on metrics;
 - runtime and model fingerprints are recorded;
 - successful non-AR calls have actual request hashes and raw responses;
+- scheduler maximum is at most three, started equals completed, active is zero and duplicate rejections are zero;
+- all final seeds use the same frozen parallel scheduler;
 - common reranker/scorer determinism is checked only for identical candidate lists;
 - stochastic variation is summarized across seeds, not hidden by choosing a preferred run.
