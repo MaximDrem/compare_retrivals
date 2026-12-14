@@ -8,7 +8,11 @@ from typing import Sequence
 
 import requests
 
-from retrieval_eval.provenance import finish_call_record, start_call_record
+from retrieval_eval.provenance import (
+    LLMScheduler,
+    finish_call_record,
+    start_call_record,
+)
 
 from retrieval_eval.io import file_sha256
 
@@ -142,15 +146,15 @@ def validate_mugi_model_artifact(config: MuGISettings) -> None:
 
 
 class LlamaCppMuGIGenerator:
-    def __init__(self, config: MuGISettings, post=None):
+    def __init__(self, config: MuGISettings, post=None, scheduler: LLMScheduler | None = None):
         self.config = config
         self._post = post or requests.post
+        self.scheduler = scheduler or LLMScheduler(1)
         self.provenance_records: list[dict] = []
 
     def generate(self, query: str) -> list[str]:
         messages = build_mugi_messages(query)
-        references = []
-        for reference_index in range(self.config.num_pseudo_references):
+        def generate_one(reference_index: int) -> str:
             request_payload = {
                 "model": self.config.model,
                 "messages": messages,
@@ -180,12 +184,13 @@ class LlamaCppMuGIGenerator:
                 "MuGI", identity, request_payload, base_seed=self.config.base_seed
             )
             self.provenance_records.append(record)
-            response = self._post(
-                self.config.endpoint,
-                headers={"Content-Type": "application/json"},
-                json=request_payload,
-                timeout=self.config.timeout_seconds,
-            )
+            with self.scheduler.slot("MuGI", identity):
+                response = self._post(
+                    self.config.endpoint,
+                    headers={"Content-Type": "application/json"},
+                    json=request_payload,
+                    timeout=self.config.timeout_seconds,
+                )
             record["http_status"] = response.status_code
             if response.status_code != 200:
                 raise RuntimeError(
@@ -200,5 +205,7 @@ class LlamaCppMuGIGenerator:
             content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str) or not content.strip():
                 raise RuntimeError("MuGI response has no pseudo-reference text")
-            references.append(content.strip())
-        return references
+            return content.strip()
+        return self.scheduler.map(
+            generate_one, range(self.config.num_pseudo_references)
+        )

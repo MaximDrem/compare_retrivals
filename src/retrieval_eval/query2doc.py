@@ -7,7 +7,11 @@ from typing import Sequence
 
 import requests
 
-from retrieval_eval.provenance import finish_call_record, start_call_record
+from retrieval_eval.provenance import (
+    LLMScheduler,
+    finish_call_record,
+    start_call_record,
+)
 
 
 QUERY2DOC_SYSTEM_PROMPT = (
@@ -125,9 +129,10 @@ def query2doc_prompt_sha256() -> str:
 
 
 class LlamaCppQuery2docGenerator:
-    def __init__(self, config: Query2docSettings, post=None):
+    def __init__(self, config: Query2docSettings, post=None, scheduler: LLMScheduler | None = None):
         self.config = config
         self._post = post or requests.post
+        self.scheduler = scheduler or LLMScheduler(1)
         self.provenance_records: list[dict] = []
 
     def generate(self, query: str) -> list[str]:
@@ -170,12 +175,13 @@ class LlamaCppQuery2docGenerator:
             reasoning_format=self.config.reasoning_format,
         )
         self.provenance_records.append(record)
-        response = self._post(
-            self.config.endpoint,
-            headers={"Content-Type": "application/json"},
-            json=request_payload,
-            timeout=self.config.timeout_seconds,
-        )
+        with self.scheduler.slot("Query2doc", identity):
+            response = self._post(
+                self.config.endpoint,
+                headers={"Content-Type": "application/json"},
+                json=request_payload,
+                timeout=self.config.timeout_seconds,
+            )
         record["http_status"] = response.status_code
         if response.status_code != 200:
             raise RuntimeError(

@@ -4,6 +4,7 @@ import json
 import math
 import os
 import shutil
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -60,6 +61,7 @@ from retrieval_eval.query2doc_dense import (
     Query2docDenseRetriever,
     Query2docDenseSettings,
 )
+from retrieval_eval.provenance import LLMScheduler
 
 
 @dataclass(frozen=True)
@@ -250,11 +252,24 @@ class Query2docRetriever(BM25Retriever):
         query2doc_config: Query2docSettings,
         store: ChunkDatabase,
         generator=None,
+        scheduler: LLMScheduler | None = None,
     ):
         super().__init__(config, store)
         self.query2doc_config = query2doc_config
-        self.generator = generator or LlamaCppQuery2docGenerator(query2doc_config)
+        self.generator = generator or LlamaCppQuery2docGenerator(
+            query2doc_config, scheduler=scheduler
+        )
+        self.llm_scheduler = getattr(self.generator, "scheduler", scheduler)
+        self._trace_local = threading.local()
         self.last_trace = None
+
+    @property
+    def last_trace(self):
+        return getattr(self._trace_local, "value", None)
+
+    @last_trace.setter
+    def last_trace(self, value) -> None:
+        self._trace_local.value = value
 
     @property
     def provenance_records(self) -> list[dict]:
@@ -302,10 +317,14 @@ class CSQERetriever(BM25Retriever):
         csqe_config: CSQESettings,
         store: ChunkDatabase,
         generator=None,
+        scheduler: LLMScheduler | None = None,
     ):
         super().__init__(config, store)
         self.csqe_config = csqe_config
-        self.generator = generator or LlamaCppCSQEGenerator(csqe_config)
+        self.generator = generator or LlamaCppCSQEGenerator(
+            csqe_config, scheduler=scheduler
+        )
+        self.llm_scheduler = getattr(self.generator, "scheduler", scheduler)
         self.last_trace = None
 
     @property
@@ -365,15 +384,26 @@ class ADORERetriever(BM25Retriever):
         client=None,
         reformulator=None,
         assessor=None,
+        scheduler: LLMScheduler | None = None,
     ):
         super().__init__(config, store)
         self.adore_config = adore_config
-        self.client = client or LlamaCppADOREClient(adore_config)
+        self.client = client or LlamaCppADOREClient(adore_config, scheduler=scheduler)
+        self.llm_scheduler = getattr(self.client, "scheduler", scheduler)
         self.reformulator = reformulator or ADOREReformulator(
             adore_config, self.client
         )
         self.assessor = assessor or ADORERelevanceAssessor(adore_config, self.client)
+        self._trace_local = threading.local()
         self.last_trace = None
+
+    @property
+    def last_trace(self):
+        return getattr(self._trace_local, "value", None)
+
+    @last_trace.setter
+    def last_trace(self, value) -> None:
+        self._trace_local.value = value
 
     @property
     def call_records(self) -> list[dict]:
@@ -658,10 +688,14 @@ class MuGIRetriever(BM25Retriever):
         mugi_config: MuGISettings,
         store: ChunkDatabase,
         generator=None,
+        scheduler: LLMScheduler | None = None,
     ):
         super().__init__(config, store)
         self.mugi_config = mugi_config
-        self.generator = generator or LlamaCppMuGIGenerator(mugi_config)
+        self.generator = generator or LlamaCppMuGIGenerator(
+            mugi_config, scheduler=scheduler
+        )
+        self.llm_scheduler = getattr(self.generator, "scheduler", scheduler)
         self.last_trace = None
 
     @property
@@ -837,10 +871,14 @@ class HyDERetriever:
         dense: DenseJinaRetriever,
         hyde_config: HyDESettings,
         generator=None,
+        scheduler: LLMScheduler | None = None,
     ):
         self.dense = dense
         self.hyde_config = hyde_config
-        self.generator = generator or LlamaCppHyDEGenerator(hyde_config)
+        self.generator = generator or LlamaCppHyDEGenerator(
+            hyde_config, scheduler=scheduler
+        )
+        self.llm_scheduler = getattr(self.generator, "scheduler", scheduler)
         self.last_trace = None
 
     @property
@@ -922,6 +960,7 @@ class B1WRetriever:
 
 
 def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]:
+    llm_scheduler = LLMScheduler(config.llm_max_in_flight)
     bm25 = BM25Retriever(
         BM25Settings(config.lucene_index_path, config.bm25_k1, config.bm25_b), store
     )
@@ -961,6 +1000,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             base_seed=config.base_seed,
         ),
         store,
+        scheduler=llm_scheduler,
     )
     csqe = CSQERetriever(
         bm25.config,
@@ -987,6 +1027,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             base_seed=config.base_seed,
         ),
         store,
+        scheduler=llm_scheduler,
     )
     adore = ADORERetriever(
         bm25.config,
@@ -1017,6 +1058,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             base_seed=config.base_seed,
         ),
         store,
+        scheduler=llm_scheduler,
     )
     mugi = MuGIRetriever(
         bm25.config,
@@ -1041,6 +1083,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             base_seed=config.base_seed,
         ),
         store,
+        scheduler=llm_scheduler,
     )
     dense = DenseJinaRetriever(
         DenseSettings(
@@ -1116,6 +1159,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             enable_thinking=config.hyde_enable_thinking,
             base_seed=config.base_seed,
         ),
+        scheduler=llm_scheduler,
     )
     b1w = B1WRetriever(bm25, dense, config.rrf_k)
     ar1 = AR1Retriever(

@@ -10,7 +10,11 @@ from typing import Sequence
 
 import requests
 
-from retrieval_eval.provenance import finish_call_record, start_call_record
+from retrieval_eval.provenance import (
+    LLMScheduler,
+    finish_call_record,
+    start_call_record,
+)
 
 from retrieval_eval.io import file_sha256
 
@@ -217,9 +221,10 @@ def csqe_prompt_sha256() -> str:
 
 
 class LlamaCppCSQEGenerator:
-    def __init__(self, config: CSQESettings, post=None):
+    def __init__(self, config: CSQESettings, post=None, scheduler: LLMScheduler | None = None):
         self.config = config
         self._post = post or requests.post
+        self.scheduler = scheduler or LLMScheduler(1)
         self.provenance_records: list[dict] = []
 
     def _complete(
@@ -246,12 +251,13 @@ class LlamaCppCSQEGenerator:
             "CSQE", identity, request_payload, base_seed=self.config.base_seed
         )
         self.provenance_records.append(record)
-        response = self._post(
-            self.config.endpoint,
-            headers={"Content-Type": "application/json"},
-            json=request_payload,
-            timeout=self.config.timeout_seconds,
-        )
+        with self.scheduler.slot("CSQE", identity):
+            response = self._post(
+                self.config.endpoint,
+                headers={"Content-Type": "application/json"},
+                json=request_payload,
+                timeout=self.config.timeout_seconds,
+            )
         record["http_status"] = response.status_code
         if response.status_code != 200:
             raise RuntimeError(
@@ -280,13 +286,21 @@ class LlamaCppCSQEGenerator:
         self, query: str, documents: Sequence[str]
     ) -> tuple[list[str], list[str]]:
         identities = csqe_call_identities(query)
-        keqe_responses = self._complete(
-            build_keqe_messages(query), self.config.seed, "KEQE", identities[0]
-        )
-        csqe_responses = self._complete(
-            build_csqe_messages(query, documents, self.config),
-            self.config.seed + 1,
-            "corpus extraction",
-            identities[1],
+        jobs = [
+            (
+                build_keqe_messages(query),
+                self.config.seed,
+                "KEQE",
+                identities[0],
+            ),
+            (
+                build_csqe_messages(query, documents, self.config),
+                self.config.seed + 1,
+                "corpus extraction",
+                identities[1],
+            ),
+        ]
+        keqe_responses, csqe_responses = self.scheduler.map(
+            lambda job: self._complete(*job), jobs
         )
         return keqe_responses, csqe_responses

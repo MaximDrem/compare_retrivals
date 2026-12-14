@@ -4,11 +4,70 @@ import hashlib
 import json
 import shlex
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
+
+
+class LLMScheduler:
+    def __init__(self, max_in_flight: int = 3):
+        if max_in_flight < 1:
+            raise ValueError("max_in_flight must be positive")
+        self.max_in_flight = max_in_flight
+        self._semaphore = threading.BoundedSemaphore(max_in_flight)
+        self._lock = threading.Lock()
+        self._seen = set()
+        self._active = set()
+        self._started = 0
+        self._completed = 0
+        self._duplicate_rejections = 0
+        self._max_observed = 0
+
+    @contextmanager
+    def slot(self, system: str, identity: dict):
+        key = canonical_json_bytes({"system": system, "call_identity": identity})
+        with self._lock:
+            if key in self._seen:
+                self._duplicate_rejections += 1
+                raise ValueError(f"Duplicate LLM call identity for {system}")
+            self._seen.add(key)
+        self._semaphore.acquire()
+        try:
+            with self._lock:
+                self._active.add(key)
+                self._started += 1
+                self._max_observed = max(self._max_observed, len(self._active))
+            yield
+        finally:
+            with self._lock:
+                self._active.remove(key)
+                self._completed += 1
+            self._semaphore.release()
+
+    def map(self, function, values) -> list:
+        values = list(values)
+        if self.max_in_flight == 1 or len(values) <= 1:
+            return [function(value) for value in values]
+        with ThreadPoolExecutor(max_workers=self.max_in_flight) as executor:
+            futures = [executor.submit(function, value) for value in values]
+            return [future.result() for future in futures]
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            return {
+                "max_in_flight": self.max_in_flight,
+                "max_observed_in_flight": self._max_observed,
+                "started_calls": self._started,
+                "completed_calls": self._completed,
+                "active_calls": len(self._active),
+                "unique_call_identities": len(self._seen),
+                "duplicate_rejections": self._duplicate_rejections,
+            }
 
 
 def canonical_json_bytes(value: object) -> bytes:

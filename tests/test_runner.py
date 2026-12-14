@@ -49,6 +49,7 @@ class ReverseReranker:
 
 def semantic_metrics(path: Path) -> dict:
     value = json.loads(path.read_text(encoding="utf-8"))
+    value.pop("performance", None)
     for system in value["systems"].values():
         system.pop("latency_ms")
     return value

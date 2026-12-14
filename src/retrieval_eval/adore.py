@@ -10,7 +10,11 @@ from typing import Mapping, Sequence
 
 import requests
 
-from retrieval_eval.provenance import finish_call_record, start_call_record
+from retrieval_eval.provenance import (
+    LLMScheduler,
+    finish_call_record,
+    start_call_record,
+)
 
 
 ADORE_REFERENCE_COMMIT = "288e9897af910f18934adb924034318406ea680e"
@@ -297,9 +301,10 @@ def adore_call_seed(
 
 
 class LlamaCppADOREClient:
-    def __init__(self, config: ADORESettings, post=None):
+    def __init__(self, config: ADORESettings, post=None, scheduler: LLMScheduler | None = None):
         self.config = config
         self._post = post or requests.post
+        self.scheduler = scheduler or LLMScheduler(1)
         self.call_records: list[dict] = []
         self.provenance_records: list[dict] = []
         self._records_lock = threading.Lock()
@@ -335,12 +340,13 @@ class LlamaCppADOREClient:
         with self._records_lock:
             self.call_records.append({**identity, "seed": seed})
             self.provenance_records.append(provenance)
-        response = self._post(
-            self.config.endpoint,
-            headers={"Content-Type": "application/json"},
-            json=request_payload,
-            timeout=self.config.timeout_seconds,
-        )
+        with self.scheduler.slot("ADORE", identity):
+            response = self._post(
+                self.config.endpoint,
+                headers={"Content-Type": "application/json"},
+                json=request_payload,
+                timeout=self.config.timeout_seconds,
+            )
         provenance["http_status"] = response.status_code
         if response.status_code != 200:
             raise RuntimeError(

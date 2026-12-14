@@ -7,7 +7,11 @@ from dataclasses import dataclass
 import numpy as np
 import requests
 
-from retrieval_eval.provenance import finish_call_record, start_call_record
+from retrieval_eval.provenance import (
+    LLMScheduler,
+    finish_call_record,
+    start_call_record,
+)
 
 
 HYDE_SYSTEM_PROMPT = (
@@ -73,15 +77,15 @@ def hyde_prompt_sha256() -> str:
 
 
 class LlamaCppHyDEGenerator:
-    def __init__(self, config: HyDESettings, post=None):
+    def __init__(self, config: HyDESettings, post=None, scheduler: LLMScheduler | None = None):
         self.config = config
         self._post = post or requests.post
+        self.scheduler = scheduler or LLMScheduler(1)
         self.provenance_records: list[dict] = []
 
     def generate(self, query: str) -> list[str]:
         messages = build_hyde_messages(query)
-        documents = []
-        for document_index in range(self.config.num_hypothetical_documents):
+        def generate_one(document_index: int) -> str:
             request_payload = {
                 "model": self.config.model,
                 "messages": messages,
@@ -111,12 +115,13 @@ class LlamaCppHyDEGenerator:
                 "HyDE", identity, request_payload, base_seed=self.config.base_seed
             )
             self.provenance_records.append(record)
-            response = self._post(
-                self.config.endpoint,
-                headers={"Content-Type": "application/json"},
-                json=request_payload,
-                timeout=self.config.timeout_seconds,
-            )
+            with self.scheduler.slot("HyDE", identity):
+                response = self._post(
+                    self.config.endpoint,
+                    headers={"Content-Type": "application/json"},
+                    json=request_payload,
+                    timeout=self.config.timeout_seconds,
+                )
             record["http_status"] = response.status_code
             if response.status_code != 200:
                 raise RuntimeError(f"HyDE HTTP {response.status_code}: {response.text[:500]}")
@@ -132,5 +137,7 @@ class LlamaCppHyDEGenerator:
             content = message.get("content") if isinstance(message, dict) else None
             if not isinstance(content, str) or not content.strip():
                 raise RuntimeError("HyDE response has no hypothetical document text")
-            documents.append(content.strip())
-        return documents
+            return content.strip()
+        return self.scheduler.map(
+            generate_one, range(self.config.num_hypothetical_documents)
+        )

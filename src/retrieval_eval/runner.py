@@ -8,7 +8,9 @@ import platform
 import random
 import statistics
 import subprocess
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping, Sequence
@@ -222,6 +224,7 @@ def _evaluate_group(
     benchmark: Benchmark,
     config: EvalConfig,
     store: ChunkDatabase,
+    reranker_lock: threading.Lock,
 ) -> tuple[dict, dict, dict]:
     started = time.perf_counter()
     retrieval_started = started
@@ -247,7 +250,9 @@ def _evaluate_group(
         documents = [store.get_by_id(chunk_id).text for chunk_id in candidates]
         stage = "rerank"
         rerank_started = time.perf_counter()
-        scores = list(reranker.rerank(group.query, documents))
+        scores = []
+        with reranker_lock:
+            scores = list(reranker.rerank(group.query, documents))
         rerank_latency = (time.perf_counter() - rerank_started) * 1000
         if len(scores) != len(candidates):
             raise ValueError("Reranker did not return every candidate")
@@ -461,6 +466,7 @@ def run_evaluation(
     reranker: Reranker | None = None,
     runtime_metadata: dict | None = None,
 ) -> Path:
+    run_started = time.perf_counter()
     if not system_names or len(system_names) != len(set(system_names)):
         raise ValueError("Systems must be a non-empty unique sequence")
     unknown = set(system_names) - set(SYSTEM_NAMES)
@@ -474,6 +480,7 @@ def run_evaluation(
     if missing:
         raise ValueError(f"Systems missing from registry: {sorted(missing)}")
     common_reranker = reranker or JinaReranker(config)
+    reranker_lock = threading.Lock()
     provenance_offsets = {
         name: len(getattr(registry[name], "provenance_records", []))
         for name in system_names
@@ -509,12 +516,34 @@ def run_evaluation(
     predictions = []
     traces = []
     per_query = []
+    evaluation_started = time.perf_counter()
     for system_name in system_names:
         retriever = registry[system_name]
-        for group in benchmark.groups:
-            prediction, trace, query_metrics = _evaluate_group(
-                group, retriever, common_reranker, benchmark, config, store
+
+        def evaluate(group):
+            return _evaluate_group(
+                group,
+                retriever,
+                common_reranker,
+                benchmark,
+                config,
+                store,
+                reranker_lock,
             )
+
+        if (
+            system_name in {"Query2doc", "ADORE"}
+            and config.parallel_query_workers > 1
+        ):
+            with ThreadPoolExecutor(
+                max_workers=config.parallel_query_workers
+            ) as executor:
+                group_results = list(executor.map(evaluate, benchmark.groups))
+        else:
+            group_results = [evaluate(group) for group in benchmark.groups]
+        for group, (prediction, trace, query_metrics) in zip(
+            benchmark.groups, group_results
+        ):
             prediction["system"] = system_name
             trace["system"] = system_name
             query_metrics["system"] = system_name
@@ -551,6 +580,37 @@ def run_evaluation(
         key=lambda record: json.dumps(record, ensure_ascii=False, sort_keys=True)
     )
     write_jsonl(llm_calls_path, llm_call_records)
+    schedulers = {}
+    for name in system_names:
+        scheduler = getattr(registry[name], "llm_scheduler", None)
+        if scheduler is not None:
+            schedulers[id(scheduler)] = scheduler
+    if len(schedulers) > 1:
+        raise RuntimeError("Parallel protocol requires one shared LLM scheduler")
+    scheduler_snapshot = (
+        next(iter(schedulers.values())).snapshot() if schedulers else None
+    )
+    evaluation_wall_seconds = time.perf_counter() - evaluation_started
+    run_wall_seconds = time.perf_counter() - run_started
+    performance = {
+        "run_wall_clock_seconds": run_wall_seconds,
+        "evaluation_wall_clock_seconds": evaluation_wall_seconds,
+        "unique_query_groups": len(benchmark.groups),
+        "system_group_evaluations": len(predictions),
+        "groups_per_hour": len(benchmark.groups) / evaluation_wall_seconds * 3600,
+        "system_group_evaluations_per_hour": len(predictions)
+        / evaluation_wall_seconds
+        * 3600,
+        "parallel_query_workers": config.parallel_query_workers,
+        "parallel_query_systems": [
+            name for name in system_names if name in {"Query2doc", "ADORE"}
+        ],
+        "llm_scheduler": scheduler_snapshot,
+        "latency_semantics": (
+            "per-query wall latency includes queueing; dependent cumulative latency "
+            "need not equal concurrent run wall time"
+        ),
+    }
     summary = {
         "schema_version": 1,
         "primary_metric": "Final_Recall@60",
@@ -560,9 +620,12 @@ def run_evaluation(
             "query_groups": len(benchmark.groups),
             "limit": limit,
             "base_seed": config.base_seed,
+            "llm_max_in_flight": config.llm_max_in_flight,
+            "parallel_query_workers": config.parallel_query_workers,
             "final_cutoff": 60,
             "early_cutoff": 10,
         },
+        "performance": performance,
         "systems": {},
     }
     system_summaries = {}
@@ -803,10 +866,13 @@ def run_evaluation(
         "source_sha256": _source_hashes(config.project_root),
         "python": platform.python_version(),
         "runtime": runtime_metadata or {},
+        "performance": performance,
         "evaluation": {
             "base_seed": config.base_seed,
             "frozen_seed_schedule": [0, 1, 2],
             "aggregation_unit": "unique-query macro within each base_seed",
+            "llm_max_in_flight": config.llm_max_in_flight,
+            "parallel_query_workers": config.parallel_query_workers,
         },
         "systems": list(system_names),
         "models": {

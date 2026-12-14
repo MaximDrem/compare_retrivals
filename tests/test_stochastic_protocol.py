@@ -1,15 +1,21 @@
 import json
 import math
 import statistics
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from retrieval_eval.adore import adore_call_seed
+from retrieval_eval.csqe import CSQESettings, LlamaCppCSQEGenerator
 from retrieval_eval.csqe_dense import CSQEDenseJinaRetriever
+from retrieval_eval.dataset import load_benchmark
+from retrieval_eval.hyde import HyDESettings, LlamaCppHyDEGenerator
 from retrieval_eval.io import write_json, write_jsonl
 from retrieval_eval.provenance import (
+    LLMScheduler,
     canonical_sha256,
     finish_call_record,
     start_call_record,
@@ -17,12 +23,22 @@ from retrieval_eval.provenance import (
 from retrieval_eval.query2doc import LlamaCppQuery2docGenerator, Query2docSettings
 from retrieval_eval.query2doc_dense import Query2docDenseRetriever, Query2docDenseSettings
 from retrieval_eval.mugi_dense import MuGIDenseJinaRetriever
+from retrieval_eval.mugi import LlamaCppMuGIGenerator, MuGISettings
 from retrieval_eval.mugi_hybrid import MuGIHybridRRFRetriever
 from retrieval_eval.repro_audit import audit_runs
 from retrieval_eval.seed_aggregate import aggregate_seed_runs
-from retrieval_eval.systems import ChunkDatabase, build_systems
-from retrieval_eval.types import InRunSource
-from retrieval_eval.runner import METRIC_NAMES, PRIMARY_FULL_SYSTEM_NAMES
+from retrieval_eval.systems import (
+    ADORERetriever,
+    ChunkDatabase,
+    Query2docRetriever,
+    build_systems,
+)
+from retrieval_eval.types import DocumentScore, InRunSource
+from retrieval_eval.runner import (
+    METRIC_NAMES,
+    PRIMARY_FULL_SYSTEM_NAMES,
+    run_evaluation,
+)
 
 
 class FakeResponse:
@@ -63,6 +79,12 @@ def test_base_seed_zero_preserves_and_one_two_change_all_llm_seed_schedules(
         )
         for seed in (0, 1, 2)
     }
+    assert len(
+        {
+            id(systems_by_seed[0][name].llm_scheduler)
+            for name in ("Query2doc", "CSQE", "ADORE", "MuGI", "HyDE")
+        }
+    ) == 1
     for name in ("Query2doc", "CSQE", "MuGI", "HyDE"):
         assert [systems_by_seed[seed][name].generator.config.seed for seed in (0, 1, 2)] == [
             0,
@@ -123,6 +145,67 @@ def test_provenance_has_stable_identity_effective_request_and_raw_response() -> 
         )
 
 
+def test_shared_scheduler_caps_nested_system_pools_and_preserves_output_order() -> None:
+    scheduler = LLMScheduler(3)
+
+    class Response:
+        status_code = 200
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    def post(url, headers, json, timeout):
+        time.sleep(0.02)
+        return Response(
+            {
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": str(json["seed"])},
+                    }
+                    for _ in range(json["n"])
+                ]
+            }
+        )
+
+    mugi = LlamaCppMuGIGenerator(MuGISettings(), post=post, scheduler=scheduler)
+    hyde = LlamaCppHyDEGenerator(HyDESettings(), post=post, scheduler=scheduler)
+    csqe = LlamaCppCSQEGenerator(CSQESettings(), post=post, scheduler=scheduler)
+    mugi_refs, hyde_docs, csqe_outputs = scheduler.map(
+        lambda job: job(),
+        [
+            lambda: mugi.generate("MuGI query"),
+            lambda: hyde.generate("HyDE query"),
+            lambda: csqe.generate("CSQE query", ["document"]),
+        ],
+    )
+    assert mugi_refs == ["0", "1", "2", "3", "4"]
+    assert hyde_docs == [str(index) for index in range(8)]
+    assert csqe_outputs == (["0", "0"], ["1", "1"])
+    snapshot = scheduler.snapshot()
+    assert snapshot["max_observed_in_flight"] == 3
+    assert snapshot["started_calls"] == snapshot["completed_calls"] == 15
+    assert snapshot["unique_call_identities"] == 15
+    assert snapshot["duplicate_rejections"] == 0
+    assert snapshot["active_calls"] == 0
+
+
+def test_scheduler_rejects_duplicate_identity() -> None:
+    scheduler = LLMScheduler(3)
+    identity = {"query": "q", "role": "r", "call_index": 0, "retry": 0}
+    with scheduler.slot("Query2doc", identity):
+        pass
+    with pytest.raises(ValueError, match="Duplicate LLM call identity"):
+        with scheduler.slot("Query2doc", identity):
+            pass
+    snapshot = scheduler.snapshot()
+    assert snapshot["started_calls"] == snapshot["completed_calls"] == 1
+    assert snapshot["duplicate_rejections"] == 1
+
+
 def test_request_hash_excludes_transport_measurements() -> None:
     identity = {"query": "q", "role": "r", "call_index": 0, "retry": 0}
     record = start_call_record("Query2doc", identity, {"messages": [], "seed": 0})
@@ -169,6 +252,105 @@ def test_every_dependent_binding_rejects_cross_seed_sources() -> None:
         MuGIHybridRRFRetriever.bind_in_run_sources(
             hybrid, InRunSource("MuGI", 1), InRunSource("MuGI-Dense-Jina", 2)
         )
+
+
+def test_parallel_retrievers_use_thread_local_traces() -> None:
+    for retriever_class in (Query2docRetriever, ADORERetriever):
+        retriever = object.__new__(retriever_class)
+        retriever._trace_local = threading.local()
+        barrier = threading.Barrier(3)
+        observed = {}
+        observed_lock = threading.Lock()
+
+        def write_trace(index: int) -> None:
+            retriever.last_trace = {"original_query": f"q{index}"}
+            barrier.wait()
+            with observed_lock:
+                observed[index] = retriever.last_trace["original_query"]
+
+        threads = [threading.Thread(target=write_trace, args=(index,)) for index in range(3)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert observed == {index: f"q{index}" for index in range(3)}
+
+
+def test_parallel_query_groups_keep_reranker_serial_and_save_provenance(
+    benchmark_config, tmp_path: Path
+) -> None:
+    scheduler = LLMScheduler(3)
+
+    class Retriever:
+        llm_scheduler = scheduler
+
+        def __init__(self):
+            self.provenance_records = []
+            self.last_trace = None
+
+        def retrieve(self, query, top_k):
+            identity = {
+                "query": query,
+                "step": "generation",
+                "role": "query2doc",
+                "call_index": 0,
+                "retry": 0,
+                "chunk_id": None,
+            }
+            request = {"messages": [{"role": "user", "content": query}], "seed": 0}
+            record = start_call_record("Query2doc", identity, request)
+            self.provenance_records.append(record)
+            with scheduler.slot("Query2doc", identity):
+                time.sleep(0.03)
+            self.last_trace = {"original_query": query}
+            finish_call_record(record, 200, {"choices": [{"message": {"content": query}}]})
+            return ["a"]
+
+    class Reranker:
+        def __init__(self):
+            self.active = 0
+            self.max_active = 0
+            self.lock = threading.Lock()
+
+        def rerank(self, query, documents):
+            with self.lock:
+                self.active += 1
+                self.max_active = max(self.max_active, self.active)
+            time.sleep(0.01)
+            with self.lock:
+                self.active -= 1
+            return [DocumentScore(0, 1.0)]
+
+    config = benchmark_config.model_copy(update={"parallel_query_workers": 3})
+    reranker = Reranker()
+    destination = run_evaluation(
+        config,
+        system_names=["Query2doc"],
+        limit=2,
+        run_dir=tmp_path / "parallel",
+        system_registry={"Query2doc": Retriever()},
+        reranker=reranker,
+    )
+    assert reranker.max_active == 1
+    calls = [
+        json.loads(line)
+        for line in (destination / "llm_calls.jsonl").read_text().splitlines()
+    ]
+    assert len(calls) == 2
+    assert all(row["request_sha256"] and row["raw_response"] for row in calls)
+    metrics = json.loads((destination / "metrics.json").read_text())
+    performance = metrics["performance"]
+    assert performance["llm_scheduler"]["max_observed_in_flight"] == 2
+    assert performance["llm_scheduler"]["started_calls"] == 2
+    assert performance["llm_scheduler"]["completed_calls"] == 2
+    assert performance["groups_per_hour"] > 0
+    assert metrics["evaluation"]["parallel_query_workers"] == 3
+    predictions = [
+        json.loads(line)
+        for line in (destination / "predictions.jsonl").read_text().splitlines()
+    ]
+    expected_groups = [group.group_id for group in load_benchmark(config, 2).groups]
+    assert [row["group_id"] for row in predictions] == expected_groups
 
 
 def _write_seed_run(root: Path, base_seed: int, groups: int = 2) -> Path:
