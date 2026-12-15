@@ -49,6 +49,8 @@ def validate_frozen_runtime(config: EvalConfig, runtime: dict) -> None:
         raise RuntimeError("Frozen client protocol requires three in-flight/query workers")
     if config.adore_num_threads != 3:
         raise RuntimeError("Frozen ADORE protocol requires num_threads=3")
+    if config.adore_max_retries != 2:
+        raise RuntimeError("Frozen ADORE protocol requires two length retries")
     props = runtime.get("props", {})
     process = runtime.get("server_process") or {}
     args = process.get("argv", [])
@@ -287,7 +289,7 @@ def write_full_report(
         {
             "schema_version": 1,
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "decision": "three-in-flight-np3-mtp2",
+            "decision": "three-in-flight-np3-mtp2-adore-length-retry2",
             "runtime": runtime,
             "deterministic_run": str(deterministic_dir),
             "stochastic_runs": [str(path) for path in seed_dirs],

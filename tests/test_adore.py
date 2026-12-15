@@ -223,6 +223,110 @@ def test_llama_cpp_client_uses_fixed_local_qwen_sampling() -> None:
     ]
 
 
+def test_length_truncation_gets_two_bounded_deterministic_retries() -> None:
+    responses = [
+        ("unfinished", "length"),
+        ("Русский фрагмент.", "stop"),
+    ]
+    posts = []
+
+    def post(url, **kwargs):
+        posts.append(kwargs)
+        text, finish_reason = responses[len(posts) - 1]
+        return SimpleNamespace(
+            status_code=200,
+            text="",
+            json=lambda: {
+                "choices": [
+                    {"message": {"content": text}, "finish_reason": finish_reason}
+                ]
+            },
+        )
+
+    settings = ADORESettings(k_pseudo_refs=1, num_threads=1, max_retries=2)
+    client = LlamaCppADOREClient(settings, post=post)
+    reformulator = ADOREReformulator(settings, client)
+    _, refs, _ = reformulator.reformulate_round1("Вопрос")
+    assert refs == ["Русский фрагмент."]
+    assert len(posts) == 2
+    assert [row["retry"] for row in client.call_records] == [0, 1]
+    assert client.call_records[0]["seed"] != client.call_records[1]["seed"]
+    first_payload = dict(posts[0]["json"])
+    second_payload = dict(posts[1]["json"])
+    first_payload.pop("seed")
+    second_payload.pop("seed")
+    assert first_payload == second_payload
+    assert [
+        row["raw_response"]["choices"][0]["finish_reason"]
+        for row in client.provenance_records
+    ] == ["length", "stop"]
+
+
+def test_length_retries_are_exhausted_without_fallback() -> None:
+    def post(url, **kwargs):
+        return SimpleNamespace(
+            status_code=200,
+            text="",
+            json=lambda: {
+                "choices": [
+                    {"message": {"content": "unfinished"}, "finish_reason": "length"}
+                ]
+            },
+        )
+
+    settings = ADORESettings(max_retries=2)
+    client = LlamaCppADOREClient(settings, post=post)
+    with pytest.raises(RuntimeError, match="generation was truncated"):
+        client.complete(
+            [],
+            512,
+            "judge",
+            {
+                "query": "q",
+                "round_idx": 1,
+                "role": "judge",
+                "call_index": 0,
+                "retry": 0,
+                "chunk_id": "c0",
+            },
+        )
+    assert [row["retry"] for row in client.call_records] == [0, 1, 2]
+    assert len({row["seed"] for row in client.call_records}) == 3
+    assert client.scheduler.snapshot()["completed_calls"] == 3
+
+
+def test_length_and_parse_retries_share_monotonic_identity_sequence() -> None:
+    responses = [
+        ("unfinished", "length"),
+        ("not a score", "stop"),
+        ("##final score: 3", "stop"),
+    ]
+
+    def post(url, **kwargs):
+        text, finish_reason = responses[len(client.call_records) - 1]
+        return SimpleNamespace(
+            status_code=200,
+            text="",
+            json=lambda: {
+                "choices": [
+                    {"message": {"content": text}, "finish_reason": finish_reason}
+                ]
+            },
+        )
+
+    settings = ADORESettings(num_threads=1, max_retries=2)
+    client = LlamaCppADOREClient(settings, post=post)
+    assessor = ADORERelevanceAssessor(settings, client)
+    result = assessor.judge_batch(
+        "Запрос", [ADOREDocument("c0", "Текст", 1.0)], 1
+    )[0]
+    assert result.score == 3
+    assert result.parse_failed is False
+    assert [row["retry"] for row in client.call_records] == [0, 1, 2]
+    assert len({row["seed"] for row in client.call_records}) == 3
+    assert client.scheduler.snapshot()["duplicate_rejections"] == 0
+
+
 def test_per_call_seed_is_stable_and_bound_to_full_call_identity() -> None:
     identity = ("Вопрос", 2, "judge", 3)
     seed = adore_call_seed(*identity, retry=0, chunk_id="c00")

@@ -1225,6 +1225,12 @@ def run_evaluation(
                         },
                     },
                     "judge_parse_retries": 1,
+                    "length_retry_policy": {
+                        "trigger": "finish_reason=length",
+                        "max_additional_attempts_per_parse_attempt": config.adore_max_retries,
+                        "retry_identity": "monotonic across length and judge parse retries",
+                        "other_errors": "no_retry",
+                    },
                 },
                 "original_configuration_differences": [
                     "GPT-4.1 reformulator and judge replaced by configured local LLM via llama.cpp port 8070",

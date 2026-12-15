@@ -1056,6 +1056,7 @@ def build_systems(config: EvalConfig, store: ChunkDatabase) -> dict[str, object]
             repetition_penalty=config.adore_repetition_penalty,
             enable_thinking=config.adore_enable_thinking,
             base_seed=config.base_seed,
+            max_retries=config.adore_max_retries,
         ),
         store,
         scheduler=llm_scheduler,

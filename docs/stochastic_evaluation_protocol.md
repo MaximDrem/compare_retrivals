@@ -76,9 +76,9 @@ Dependent systems require their source systems in the same run, earlier in syste
 
 ## Accepted full-run decision
 
-The frozen runtime is **three client in-flight calls, server `-np 3 -c 147456`, 49152 tokens/slot, and `--spec-draft-n-max 2`**. The accepted np3/MTP2 pilot took 2269.03 seconds. np6/MTP4 took 2268.09 seconds and np3/MTP4 took 2269.60 seconds: neither change improved throughput, so they are development experiments only.
+The frozen runtime is **three client in-flight calls, server `-np 3 -c 147456`, 49152 tokens/slot, and `--spec-draft-n-max 2`**. ADORE additionally uses at most two retries only when `finish_reason=length`; model, prompts, sampler and token limits are unchanged. The accepted np3/MTP2 pilot took 2269.03 seconds. np6/MTP4 took 2268.09 seconds and np3/MTP4 took 2269.60 seconds: neither change improved throughput, so they are development experiments only.
 
-The full protocol is prepared but has not been launched. One orchestrator performs, in order:
+The full protocol with the retry policy is prepared but has not been launched. The earlier `full_primary_np3_mtp2_stochastic_seed0` run has eight ADORE length-truncation failures and remains development history, not an accepted final seed. One orchestrator performs, in order:
 
 1. one unlimited deterministic run for `BM25,BM25+RM3,Dense-Jina,B1W`;
 2. unlimited stochastic runs for the nine-system matrix at base seeds 0, 1 and 2;
@@ -93,10 +93,10 @@ Run only after explicit full-run confirmation:
 JAVA_HOME="$PWD/jdk21" PATH="$PWD/jdk21/bin:$PATH" PYTHONPATH=src \
   /home/maksi/retrival_comparison/venv/bin/python -m retrieval_eval.full_protocol \
   --config configs/retrieval_eval.yaml \
-  --run-prefix full_primary_np3_mtp2
+  --run-prefix full_primary_np3_mtp2_retry2
 ```
 
-The command has no `--limit`: all answerable groups are required. The final report is `full_primary_np3_mtp2_report/full_metrics.json` under the configured evaluation output directory; per-run artifacts and the stochastic aggregate remain separate.
+The command has no `--limit`: all answerable groups are required. The final report is `full_primary_np3_mtp2_retry2_report/full_metrics.json` under the configured evaluation output directory; per-run artifacts and the stochastic aggregate remain separate.
 
 ## Frozen parallel runtime protocol
 
@@ -105,6 +105,7 @@ All non-AR LLM systems in the primary matrix share one `LLMScheduler` with `llm_
 - Query2doc and ADORE process up to three query groups concurrently. Outputs are committed in benchmark group order.
 - MuGI maps five references through the shared scheduler; HyDE maps eight hypothetical documents; CSQE maps KEQE and corpus extraction. Returned lists retain call-index order.
 - ADORE rounds and per-round dependencies remain sequential. Its existing reformulator/judge pools share the same global three-call limit.
+- ADORE retries only `finish_reason=length`, with at most two additional attempts per parse attempt. Retry identity increases monotonically across length and existing judge parse retries. Every attempt gets a deterministic identity-derived seed and a separate request/raw-response record. Other HTTP, empty-output and ordinary parse errors are not retried by the length policy. Exhaustion remains a technical failure; no score fallback is introduced.
 - Common reranker code and scores are unchanged. A lock serializes reranker calls when query groups run concurrently.
 - Dense encoding, dependent lineage and base_seed rules are unchanged.
 

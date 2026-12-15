@@ -103,6 +103,7 @@ class ADORESettings:
     repetition_penalty: float = 1.0
     enable_thinking: bool = False
     base_seed: int = 0
+    max_retries: int = 0
 
 
 @dataclass(frozen=True)
@@ -300,6 +301,10 @@ def adore_call_seed(
     return (digest + base_seed) & 0x7FFFFFFF
 
 
+class ADOREGenerationTruncated(RuntimeError):
+    pass
+
+
 class LlamaCppADOREClient:
     def __init__(self, config: ADORESettings, post=None, scheduler: LLMScheduler | None = None):
         self.config = config
@@ -308,8 +313,41 @@ class LlamaCppADOREClient:
         self.call_records: list[dict] = []
         self.provenance_records: list[dict] = []
         self._records_lock = threading.Lock()
+        self._next_retries: dict[str, int] = {}
+
+    @staticmethod
+    def _retry_key(identity: dict) -> str:
+        return json.dumps(
+            {key: value for key, value in identity.items() if key != "retry"},
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+
+    def next_retry(self, identity: dict) -> int:
+        with self._records_lock:
+            return self._next_retries.get(
+                self._retry_key(identity), identity.get("retry", 0)
+            )
 
     def complete(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        stage: str,
+        identity: dict,
+    ) -> str:
+        initial_retry = identity.get("retry", 0)
+        for retry in range(initial_retry, initial_retry + self.config.max_retries + 1):
+            try:
+                return self._complete_attempt(
+                    messages, max_tokens, stage, {**identity, "retry": retry}
+                )
+            except ADOREGenerationTruncated:
+                if retry == initial_retry + self.config.max_retries:
+                    raise
+        raise AssertionError("Unreachable ADORE retry state")
+
+    def _complete_attempt(
         self,
         messages: list[dict[str, str]],
         max_tokens: int,
@@ -340,6 +378,7 @@ class LlamaCppADOREClient:
         with self._records_lock:
             self.call_records.append({**identity, "seed": seed})
             self.provenance_records.append(provenance)
+            self._next_retries[self._retry_key(identity)] = identity["retry"] + 1
         with self.scheduler.slot("ADORE", identity):
             response = self._post(
                 self.config.endpoint,
@@ -359,7 +398,7 @@ class LlamaCppADOREClient:
             raise RuntimeError(f"ADORE {stage} response has an unexpected choice count")
         choice = choices[0]
         if choice.get("finish_reason") == "length":
-            raise RuntimeError(f"ADORE {stage} generation was truncated")
+            raise ADOREGenerationTruncated(f"ADORE {stage} generation was truncated")
         message = choice.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str) or not content.strip():
@@ -469,11 +508,13 @@ class ADORERelevanceAssessor:
         score = parse_adore_score(first)
         if score is not None:
             return ADOREJudgeResult(document.chunk_id, score, first)
+        next_retry = getattr(self.client, "next_retry", None)
+        parse_retry = next_retry(identity) if callable(next_retry) else 1
         second = self.client.complete(
             messages,
             self.config.judge_max_tokens,
             "judge parse retry",
-            identity={**identity, "retry": 1},
+            identity={**identity, "retry": parse_retry},
         )
         score = parse_adore_score(second)
         return ADOREJudgeResult(

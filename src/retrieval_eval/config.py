@@ -134,6 +134,7 @@ class EvalConfig(BaseModel):
     adore_presence_penalty: float = Field(default=1.5, ge=0, le=2)
     adore_repetition_penalty: float = Field(default=1.0, gt=0)
     adore_enable_thinking: bool = False
+    adore_max_retries: int = Field(default=2, ge=0, le=2)
     ar1_endpoint: str = "http://127.0.0.1:8070/v1/chat/completions"
     ar1_model: str = "qwen36-35b"
     ar1_timeout_seconds: float = Field(default=120.0, gt=0)

@@ -113,6 +113,7 @@ adore_min_p: 0.0
 adore_presence_penalty: 1.5
 adore_repetition_penalty: 1.0
 adore_enable_thinking: false
+adore_max_retries: 2
 ar1_endpoint: http://127.0.0.1:8070/v1/chat/completions
 ar1_model: qwen36-35b
 ar1_timeout_seconds: 120
