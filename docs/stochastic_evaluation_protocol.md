@@ -78,7 +78,9 @@ Dependent systems require their source systems in the same run, earlier in syste
 
 The frozen runtime is **three client in-flight calls, server `-np 3 -c 147456`, 49152 tokens/slot, and `--spec-draft-n-max 2`**. ADORE additionally uses at most two retries only when `finish_reason=length`; model, prompts, sampler and token limits are unchanged. The accepted np3/MTP2 pilot took 2269.03 seconds. np6/MTP4 took 2268.09 seconds and np3/MTP4 took 2269.60 seconds: neither change improved throughput, so they are development experiments only.
 
-The full protocol with the retry policy is prepared but has not been launched. The earlier `full_primary_np3_mtp2_stochastic_seed0` run has eight ADORE length-truncation failures and remains development history, not an accepted final seed. One orchestrator performs, in order:
+The full evaluation has been assembled from manually completed unlimited stages (548 answerable groups). The retry2 full artifacts were not launched by the orchestrator as a single process. Seed 0 is an explicitly disclosed composite: all non-ADORE systems come from `full_primary_np3_mtp2_stochastic_seed0`, while only technically failed ADORE was replaced by `full_primary_np3_mtp2_retry2_adore_seed0`. This replacement was based on the predeclared technical-failure policy, not metrics. The composite directory is `full_primary_np3_mtp2_retry2_stochastic_seed0`; its manifest records both component hashes and runtimes. All retained systems and all three final seeds have zero technical failures.
+
+Final stochastic aggregate: `full_primary_np3_mtp2_retry2_stochastic_aggregate/seed_metrics.json`. Combined deterministic-plus-stochastic report: `full_primary_np3_mtp2_retry2_report/full_metrics.json`. One orchestrator performs, in order:
 
 1. one unlimited deterministic run for `BM25,BM25+RM3,Dense-Jina,B1W`;
 2. unlimited stochastic runs for the nine-system matrix at base seeds 0, 1 and 2;
