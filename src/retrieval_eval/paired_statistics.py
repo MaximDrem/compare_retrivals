@@ -62,7 +62,10 @@ def _holm(results: list[dict]) -> None:
 
 
 def compute_paired_statistics(
-    rows: list[dict], bootstrap_samples: int = 10000, permutation_samples: int = 10000
+    rows: list[dict],
+    bootstrap_samples: int = 10000,
+    permutation_samples: int = 10000,
+    comparisons=COMPARISONS,
 ) -> tuple[dict, list[dict], list[dict]]:
     by_key = {}
     seeds = set()
@@ -83,7 +86,7 @@ def compute_paired_statistics(
     comparison_results = []
     per_seed_output = []
     query_effects_output = []
-    for comparison_index, (name, system_a, system_b) in enumerate(COMPARISONS):
+    for comparison_index, (name, system_a, system_b) in enumerate(comparisons):
         groups = sorted(groups_by_system.get(system_a, set()) & groups_by_system.get(system_b, set()))
         if not groups:
             raise ValueError(f"No paired groups for {name}")
@@ -194,7 +197,7 @@ def compute_paired_statistics(
             "bootstrap_samples": bootstrap_samples,
             "permutation_samples": permutation_samples,
             "random_seed_schedule": [20251217, "predefined comparison index", "metric index"],
-            "multiple_testing": "Holm within the seven predefined comparisons separately for each metric",
+            "multiple_testing": f"Holm within the {len(comparisons)} predefined comparisons separately for each metric",
             "primary_metric": "Final_Recall@60",
         },
         "comparisons": comparison_results,
@@ -209,6 +212,7 @@ def write_paired_statistics(
     bootstrap_samples: int = 10000,
     permutation_samples: int = 10000,
     deterministic_per_query: Path | None = None,
+    comparisons=COMPARISONS,
 ) -> Path:
     if output_dir.exists():
         raise FileExistsError(f"Statistics directory already exists: {output_dir}")
@@ -220,7 +224,7 @@ def write_paired_statistics(
         ]
         rows = add_deterministic_baseline_rows(rows, deterministic_rows)
     summary, per_seed, query_effects = compute_paired_statistics(
-        rows, bootstrap_samples, permutation_samples
+        rows, bootstrap_samples, permutation_samples, comparisons
     )
     output_dir.mkdir(parents=True)
     write_jsonl(output_dir / "statistics_input.jsonl", rows)

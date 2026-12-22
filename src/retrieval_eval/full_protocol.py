@@ -276,6 +276,10 @@ def write_full_report(
             "aggregation": "unique-query macro",
             "question_status": "answerable",
             "query_groups": group_count,
+            "grouping_protocol": deterministic_metrics["evaluation"].get(
+                "grouping_protocol", "current-whitespace-normalization"
+            ),
+            "derived_scoring": deterministic_metrics.get("derived_scoring"),
             "deterministic_systems": list(DETERMINISTIC_SYSTEMS),
             "stochastic_base_seeds": list(FROZEN_SEEDS),
             "seeds_are_not_query_samples": True,
@@ -290,6 +294,9 @@ def write_full_report(
             "schema_version": 1,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "decision": "three-in-flight-np3-mtp2-adore-length-retry2",
+            "grouping_protocol": deterministic_metrics["evaluation"].get(
+                "grouping_protocol", "current-whitespace-normalization"
+            ),
             "runtime": runtime,
             "deterministic_run": str(deterministic_dir),
             "stochastic_runs": [str(path) for path in seed_dirs],
