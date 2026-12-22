@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from retrieval_eval.paired_statistics import (
@@ -88,3 +90,50 @@ def test_paired_statistics_rejects_missing_same_seed_group() -> None:
     ]
     with pytest.raises(ValueError, match="Missing same-seed paired rows"):
         compute_paired_statistics(rows, 10, 10)
+
+
+def _exact_two_sided_sign_flip_p(values: list[float]) -> float:
+    observed = abs(sum(values) / len(values))
+    extreme = 0
+    for signs in itertools.product((-1.0, 1.0), repeat=len(values)):
+        statistic = abs(sum(sign * value for sign, value in zip(signs, values)) / len(values))
+        extreme += statistic >= observed - 1e-12
+    return extreme / (2 ** len(values))
+
+
+def test_seed_averaging_differs_from_seed_query_pseudoreplication() -> None:
+    rows = []
+    for seed in (0, 1, 2):
+        for group in ("g0", "g1"):
+            delta = 1.0 if group == "g0" or seed == 0 else -1.0
+            for system, value in (("A", delta), ("B", 0.0)):
+                rows.append(
+                    {
+                        "base_seed": seed,
+                        "system": system,
+                        "group_id": group,
+                        "metrics": {metric: value for metric in METRIC_NAMES},
+                    }
+                )
+    summary, _, query_effects = compute_paired_statistics(
+        rows,
+        bootstrap_samples=100,
+        permutation_samples=10000,
+        comparisons=(("reference", "A", "B"),),
+    )
+    correct = sorted(
+        row["seed_averaged_delta_a_minus_b"]
+        for row in query_effects
+        if row["metric"] == "Final_Recall@60"
+    )
+    incorrect = [
+        rows_by_seed["metrics"]["Final_Recall@60"]
+        for rows_by_seed in rows
+        if rows_by_seed["system"] == "A"
+    ]
+    assert correct == pytest.approx([-1 / 3, 1.0])
+    assert summary["protocol"]["query_count"] == 2
+    assert summary["protocol"]["seed_count"] == 3
+    assert _exact_two_sided_sign_flip_p(correct) == 1.0
+    assert _exact_two_sided_sign_flip_p(incorrect) < 1.0
+    assert summary["comparisons"][0]["metrics"]["Final_Recall@60"]["permutation_p"] == 1.0

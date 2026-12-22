@@ -6,6 +6,18 @@ This document describes the frozen artifacts used by the restored **544-answerab
 
 The benchmark is frozen at `2026-11-24`, version `v3.1`, with 65 documents and 5,359 chunks. The frozen questions/coverage/qrels/evidence SHA-256 values and the git commit are in `input_integrity.json`. The semantic corpus hash is distinct from the pickle file hash. Original document names, source-file and cleaned-Markdown hashes, unambiguous filename dates and per-document chunk counts are in `document_inventory.csv`.
 
+## Происхождение корпуса, вопросов и способ аннотации
+
+Следующие сведения подтверждены пользователем и дополняют описание, восстановленное из сохранённых artifacts.
+
+Корпус исследования включает 65 нормативных правовых актов, полученных из открытых источников и актуальных на момент формирования набора в сентябре 2026 года. Документы были преобразованы в 5 359 фрагментов с сохранением структуры нормативного текста и устойчивых идентификаторов фрагментов.
+
+Исходный набор содержит 630 вопросов, собранных вручную от экспертов предметной области. Для оценки retrieval использовались chunk-level relevance judgments: связи между вопросами и релевантными фрагментами документов.
+
+Построение qrels выполнялось с использованием LLM для формирования и оценки кандидатов, с последующим ручным аудитом evidence и покрытия вопросов. На этапах проверки выполнялись пересмотр кандидатов, уточнение покрытия и дополнительный поиск evidence для вопросов без первоначальной разметки. После фильтрации и группировки вариантов вопросов итоговая оценка проводилась на 544 answerable query groups и 1 047 положительных qrels.
+
+Разметка выполнялась с использованием LLM и ручного аудита и не является независимой двойной человеческой разметкой с измеренным межаннотаторским согласием. Неоценённые фрагменты не считаются доказанно нерелевантными, однако при вычислении метрик учитываются только положительные qrels, поэтому неполнота pooling может влиять на оценку retrieval.
+
 ## Corpus and actual chunker
 
 The operative implementation is `structural-hybrid-jina-token-v3` in `src/indexing/chunker.py`; the saved chunks were not rebuilt for this supplement.
@@ -42,7 +54,7 @@ The operative legacy normalization is `re.sub(r"[^a-zа-яё0-9]+", " ", text.ca
 
 Four current punctuation-sensitive clusters are merged by legacy normalization. Their question IDs, variants and identical-qrels checks are in `question_group_flow.json`; all four have identical qrels across the split current groups, and `duplicate_query_conflicts=0`.
 
-The origin and collection period of the questions are not established by the frozen final artifacts and are listed in `AUTHOR_INPUT_REQUIRED.md`.
+Происхождение вопросов описано выше. Дата сбора вопросов, число экспертов и их точная квалификация не указываются без дополнительного подтверждения и перечислены в `AUTHOR_INPUT_REQUIRED.md`.
 
 ## Qrels construction and review ledger
 
@@ -63,7 +75,7 @@ The frozen benchmark manifest supports the following arithmetic:
 
 The final-review ledger also records 100 rejected original candidates. The no-GT review contains 39 reviewed candidate pairs: 27 accepted and 12 rejected. Accepted no-GT pairs comprise 16 relevance-2 and 11 relevance-1 pairs. Final qrels contain 103 relevance-1 and 944 relevance-2 rows.
 
-Only the following steps are asserted because they are visible in the saved artifacts:
+The artifact-derived ledger supports the following specific steps; the overall LLM-assisted process and manual audit confirmed by the user are described above:
 
 1. coverage review and removal of 102 batch pairs;
 2. recovery of 31 pairs;
