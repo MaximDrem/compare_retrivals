@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "protocol": {
+    "unit_of_independent_analysis": "unique answerable query group",
+    "seed_handling": "paired within seed, then average each query effect over seeds",
+    "query_count": 544,
+    "seed_count": 1,
+    "seeds_are_not_independent_query_samples": true,
+    "deterministic_baseline_pairing": "B1W per-query values are reused by group_id within each seed without rerunning or adding independent samples",
+    "bootstrap": "percentile CI over query groups resampled with replacement",
+    "permutation": "two-sided sign-flip test over seed-averaged per-query deltas",
+    "bootstrap_samples": 10000,
+    "permutation_samples": 10000,
+    "random_seed_schedule": [
+      20251217,
+      "predefined comparison index",
+      "metric index"
+    ],
+    "multiple_testing": "Holm within the 1 predefined comparisons separately for each metric",
+    "primary_metric": "Final_Recall@60"
+  },
+  "comparisons": [
+    {
+      "comparison": "adore_strict_seed0_vs_b1w",
+      "system_a": "ADORE",
+      "system_b": "B1W",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": -0.043714985994397756,
+          "mean_delta_percentage_points": -4.371498599439776,
+          "bootstrap_95_ci": [
+            -0.06939338235294118,
+            -0.0180700717787115
+          ],
+          "permutation_p": 0.0012998700129987,
+          "query_wins": 51,
+          "query_ties": 419,
+          "query_losses": 74,
+          "per_seed_mean_deltas": {
+            "0": -0.04371498599439776
+          },
+          "between_seed_sd_of_mean_delta": null,
+          "between_seed_min_mean_delta": -0.04371498599439776,
+          "between_seed_max_mean_delta": -0.04371498599439776,
+          "holm_adjusted_p": 0.0012998700129987,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": -0.04240196078431373,
+          "mean_delta_percentage_points": -4.240196078431373,
+          "bootstrap_95_ci": [
+            -0.0670343137254902,
+            -0.018994332107843154
+          ],
+          "permutation_p": 0.00029997000299970003,
+          "query_wins": 41,
+          "query_ties": 440,
+          "query_losses": 63,
+          "per_seed_mean_deltas": {
+            "0": -0.04240196078431373
+          },
+          "between_seed_sd_of_mean_delta": null,
+          "between_seed_min_mean_delta": -0.04240196078431373,
+          "between_seed_max_mean_delta": -0.04240196078431373,
+          "holm_adjusted_p": 0.00029997000299970003,
+          "holm_significant_0_05": true
+        },
+        "nDCG@10": {
+          "mean_delta": -0.033986522523668544,
+          "mean_delta_percentage_points": -3.3986522523668543,
+          "bootstrap_95_ci": [
+            -0.054688656727056154,
+            -0.014237495827655674
+          ],
+          "permutation_p": 0.0006999300069993001,
+          "query_wins": 123,
+          "query_ties": 306,
+          "query_losses": 115,
+          "per_seed_mean_deltas": {
+            "0": -0.033986522523668544
+          },
+          "between_seed_sd_of_mean_delta": null,
+          "between_seed_min_mean_delta": -0.033986522523668544,
+          "between_seed_max_mean_delta": -0.033986522523668544,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        },
+        "Hit@10": {
+          "mean_delta": -0.04411764705882353,
+          "mean_delta_percentage_points": -4.411764705882353,
+          "bootstrap_95_ci": [
+            -0.07169117647058823,
+            -0.016544117647058824
+          ],
+          "permutation_p": 0.0036996300369963003,
+          "query_wins": 19,
+          "query_ties": 482,
+          "query_losses": 43,
+          "per_seed_mean_deltas": {
+            "0": -0.04411764705882353
+          },
+          "between_seed_sd_of_mean_delta": null,
+          "between_seed_min_mean_delta": -0.04411764705882353,
+          "between_seed_max_mean_delta": -0.04411764705882353,
+          "holm_adjusted_p": 0.0036996300369963003,
+          "holm_significant_0_05": true
+        }
+      }
+    }
+  ],
+  "sensitivity": {
+    "configuration": "original strict ADORE without length retry2",
+    "query_groups": 544,
+    "technical_failures": 8,
+    "source_run": "full_primary_np3_mtp2_stochastic_seed0",
+    "failed_groups_metric_policy": "zero",
+    "seed_count": 1,
+    "not_part_of_primary_three_seed_holm_family": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "git_commit_at_completion": "187fb9a63e0a33b43da897ecc7580b27021c2c6c",
+  "protected_file_checks": 258,
+  "protected_hashes_unchanged": true,
+  "primary_article_analysis_unchanged": true,
+  "new_llm_calls": 0,
+  "new_full_retrieval_runs": 0,
+  "new_adore_runs": 0
+}

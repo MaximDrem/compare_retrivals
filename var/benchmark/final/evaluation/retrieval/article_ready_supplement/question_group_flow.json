@@ -1,0 +1,449 @@
+{
+  "schema_version": 1,
+  "units": {
+    "question_row": "one original question identified by question_id/source_row",
+    "normalized_query_group": "legacy casefolded punctuation-stripped normalized information need; not interchangeable with a question row",
+    "scoring_group": "normalized query group with at least one positive qrel"
+  },
+  "counts": {
+    "question_rows": 630,
+    "question_rows_with_positive_qrels": 617,
+    "question_rows_without_positive_qrels": 13,
+    "coverage_sufficient": 602,
+    "coverage_partial": 15,
+    "coverage_insufficient": 13,
+    "question_status_answerable": 617,
+    "question_status_unresolved": 13,
+    "unresolved_review_rows": 28,
+    "normalized_query_groups_all_rows": 556,
+    "normalized_query_groups_without_positive_qrels": 12,
+    "answerable_scoring_groups": 544,
+    "current_whitespace_answerable_groups": 548,
+    "duplicate_query_conflicts": 0
+  },
+  "flow_not_a_simple_sequential_filter": true,
+  "flow_explanation": "630 rows and 556 groups are different units. Separately, 617 rows have positive qrels and 13 do not. Grouping all 630 rows yields 556 groups; 12 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file also contains 15 partial but answerable rows and is not an exclusion count. The intermediate 548-group current-whitespace scoring protocol is development history.",
+  "non_sequential_relations": [
+    "630 question rows -> 556 normalized groups over all rows",
+    "617 of 630 rows have positive qrels; 13 rows do not",
+    "556 all-row groups minus 12 no-positive-qrel groups -> 544 answerable scoring groups",
+    "602 sufficient + 15 partial = 617 answerable rows; 13 insufficient rows are unresolved",
+    "28 unresolved-review rows = 15 partial answerable + 13 insufficient unresolved"
+  ],
+  "question_origin": "needs_author_input",
+  "question_collection_period": "needs_author_input",
+  "punctuation_split_clusters": [
+    {
+      "legacy_group_id": "кем утверждено заключение впо",
+      "representative_query": "кем утверждено заключение ВПО?",
+      "question_ids": [
+        "row_0010",
+        "row_0339"
+      ],
+      "current_normalized_variants": [
+        "кем утверждено заключение впо",
+        "кем утверждено заключение впо?"
+      ],
+      "qrels_equal_across_question_rows": true,
+      "union_relevant_chunks": 1
+    },
+    {
+      "legacy_group_id": "что такое ведомственный проект",
+      "representative_query": "Что такое ведомственный проект?",
+      "question_ids": [
+        "row_0020",
+        "row_0459"
+      ],
+      "current_normalized_variants": [
+        "что такое ведомственный проект",
+        "что такое ведомственный проект?"
+      ],
+      "qrels_equal_across_question_rows": true,
+      "union_relevant_chunks": 2
+    },
+    {
+      "legacy_group_id": "что такое национальные проекты",
+      "representative_query": "что такое национальные проекты",
+      "question_ids": [
+        "row_0383",
+        "row_0457",
+        "row_0486"
+      ],
+      "current_normalized_variants": [
+        "что такое национальные проекты",
+        "что такое национальные проекты?"
+      ],
+      "qrels_equal_across_question_rows": true,
+      "union_relevant_chunks": 3
+    },
+    {
+      "legacy_group_id": "что такое прокси показатель",
+      "representative_query": "Что такое прокси-показатель?",
+      "question_ids": [
+        "row_0027",
+        "row_0414",
+        "row_0569",
+        "row_0592"
+      ],
+      "current_normalized_variants": [
+        "что такое прокси-показатель",
+        "что такое прокси-показатель?"
+      ],
+      "qrels_equal_across_question_rows": true,
+      "union_relevant_chunks": 4
+    }
+  ],
+  "unresolved_review": [
+    {
+      "question_id": "row_0010",
+      "query": "кем утверждено заключение ВПО?",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Найдено правило о подписании заключения руководителем соответствующего проектного офиса, но самостоятельное правило об утверждении именно заключения ВПО не найдено."
+      ],
+      "reason": "Есть только косвенная новая пара о подписании заключения; подписание не приравнивается к утверждению."
+    },
+    {
+      "question_id": "row_0227",
+      "query": "С какой минимальной периодичностью проводится мониторинг реализации документов стратегического планирования?",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Конкретная минимальная периодичность самого мониторинга",
+        "Единый минимальный интервал для всех уровней"
+      ],
+      "reason": "Принятый чанк объясняет, где устанавливается порядок мониторинга, но не задает минимальную периодичность. Ежегодные документы с результатами мониторинга не позволяют вывести частоту его проведения, поэтому покрытие только частичное.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0304",
+      "query": "Какие условия для разработки федерального проекта",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Кроме персональной ответственности за параметры, иные основные условия разработки не покрыты самостоятельной принятой парой."
+      ],
+      "reason": "Найденная норма является важной самостоятельной частью ответа, но одна норма не исчерпывает вопрос об условиях разработки."
+    },
+    {
+      "question_id": "row_0333",
+      "query": "В какие сроки можно внести ЗНИ в региональный проект",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Сроки для ЗНИ, не связанных с утверждением паспорта ФП или соответствующего ЕЗИ",
+        "Общий срок для всех сценариев внесения ЗНИ в РегП"
+      ],
+      "reason": "Единственная принятая пара дает точный срок лишь для конкретного триггера и маршрута. Второй кандидат отклонен, поскольку описывает способ изменения без срока. Объединение принятых пар не восполняет общий срок для остальных изменений.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0334",
+      "query": "Какая должна численность рпо, если регпроектов более 40",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0337",
+      "query": "В какие сроки необходимо согласовывать ЗНИ на паспорт регпроекта?",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Отдельный срок именно согласования ЗНИ",
+        "Сроки согласования в других сценариях изменения паспорта РегП"
+      ],
+      "reason": "Принятый чанк дает внешний ориентир по формированию и утверждению, но не устанавливает срок согласования. Процессный чанк об автоматическом или ручном изменении отклонен и не может восполнить пробел. Поэтому покрытие частичное.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0339",
+      "query": "кем утверждено заключение ВПО",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Найдено правило о подписании заключения руководителем соответствующего проектного офиса, но самостоятельное правило об утверждении именно заключения ВПО не найдено."
+      ],
+      "reason": "Решение синхронизировано с точным дублем row_0010: только косвенное доказательство."
+    },
+    {
+      "question_id": "row_0354",
+      "query": "какой срок предоставления ежемесячных отчётов по региональным проектам в электронном бюджете",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Конкретный срок предоставления, подписания или завершения именно месячного отчета",
+        "Единый федеральный день сдачи для всех РегП"
+      ],
+      "reason": "Принятые чанки покрывают регулирование и предварительные операции, однако ни один не называет конкретный срок предоставления готового отчета. Третий рабочий день относится к сведениям о показателях и не может быть выдан за срок отчета, поэтому ответ неполон.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0389",
+      "query": "сроки сдачи ежемесячных отчетов по региональным проектам",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Непосредственный срок сдачи месячного отчета",
+        "Конкретный день подписания или завершения отчета"
+      ],
+      "reason": "Принятые пары позволяют описать процесс и срок ввода показателей, но не дают непосредственного срока сдачи месячного отчета. Поэтому покрытие нельзя признать достаточным.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0396",
+      "query": "в каких ситуациях применяется 223-фз",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0405",
+      "query": "Необходимо ли переоформление ЭЦП руководителю проектапри исменении его должности",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0407",
+      "query": "Где находится самая большая школа построенная в рамках национального проекта",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0420",
+      "query": "Что такое поддерживающий показатель",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Нет самостоятельного определения термина; найденный чанк раскрывает только расчётный смысл при снижении целевого значения."
+      ],
+      "reason": "Косвенная расчётная характеристика не заменяет определение поддерживающего показателя."
+    },
+    {
+      "question_id": "row_0429",
+      "query": "какие сроки предоставления ежемесячного отчета по региональному проекту",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Точный срок предоставления месячного отчета по региональному проекту",
+        "Единый день следующего месяца для готового отчета"
+      ],
+      "reason": "Объединение принятых чанков не содержит даты или периода для предоставления именно готового отчета. Срок ввода сведений нельзя отождествлять со сроком отчета, поэтому покрытие частичное.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0434",
+      "query": "Чем утвержден список национальных проектов на период 2025–2030 годов?",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Реквизиты конкретного документа, которым утвержден итоговый список НП на 2025–2030 годы",
+        "Однозначный выбор между Указом, протоколом ПС или иным документом"
+      ],
+      "reason": "Ни один принятый чанк и их объединение не подтверждают, каким именно документом утвержден список на указанный период. Представление на рассмотрение и общие полномочия не равны факту утверждения, поэтому ответ покрыт лишь частично.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0461",
+      "query": "В каком году разработаны новые национальные проекты?",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Титул подтверждает дату утверждения стандарта 05.06.2024, но не содержит прямого утверждения о годе разработки самих национальных проектов."
+      ],
+      "reason": "Допускается только косвенный вывод по дате утверждения стандарта; прямой год разработки не подтверждён."
+    },
+    {
+      "question_id": "row_0464",
+      "query": "до какого числа месяца следующего за отчетным необходимо заполнять отчет по паспорту регионального проекта?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Срок заполнения отчета по паспорту регионального проекта",
+        "Конкретное число месяца, следующего за отчетным"
+      ],
+      "reason": "Обе пары отклонены: первая относится к уточняющим отчетам государственных программ и комплексов процессных мероприятий, вторая — к расчету фиксированного УД национального проекта и уточняющим отчетам за квартал или год. Ни один чанк не дает применимого ответа по отчету паспорта РегП.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0491",
+      "query": "Когда день рождения у президента?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0492",
+      "query": "Когда день рождение у президента России?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0496",
+      "query": "Какая должна численность рпо, если регпроектов более 40",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0509",
+      "query": "какой срок предоставления ежемесячных отчётов по региональным проектам в электронном бюджете",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Конкретный срок предоставления месячного отчета в Электронном бюджете",
+        "День подписания или завершения готового отчета"
+      ],
+      "reason": "Принятые чанки покрывают источник правил, дедлайн данных и способ формирования. Непосредственный срок готового месячного отчета остается неизвестным, поэтому покрытие только частичное.",
+      "review_source": "no_gt_candidate_review"
+    },
+    {
+      "question_id": "row_0530",
+      "query": "Что такое рисковый сценарий?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0537",
+      "query": "Может ли руководитель ФП по своему единоличному решению разработать рабочий план для детализации мероприятий, не входящих в обязательный перечень (например, для организации образовательных мероприятий)?",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Найдено распределение ролей между администратором и руководителем, но нет прямого разрешения на единоличную разработку плана для произвольных необязательных мероприятий."
+      ],
+      "reason": "Чанк о разработчике и утверждающем лице не отвечает на специальный вопрос о праве и произвольных типах мероприятий."
+    },
+    {
+      "question_id": "row_0548",
+      "query": "Что такое методологии проектного управления?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0549",
+      "query": "Что такое дашборд губернатора?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0574",
+      "query": "Какие полномочия администратора регионального проекта?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Самостоятельный ответ на вопрос не найден в текущем корпусе после прямого и альтернативного поиска."
+      ],
+      "reason": "Покрытие пересчитано по самостоятельным принятым парам и их проверенным аспектам после pairwise review и adversarial-поиска."
+    },
+    {
+      "question_id": "row_0581",
+      "query": "Что понимается под удельным весом компонентов КПЭ",
+      "coverage": "partial",
+      "question_status": "answerable",
+      "missing_aspects": [
+        "Найден порядок установления и изменения весов, но отсутствует самостоятельное определение их смысла как компонентов КПЭ."
+      ],
+      "reason": "Правила назначения весов являются косвенной характеристикой, а не ответом на вопрос о понятии."
+    },
+    {
+      "question_id": "row_0629",
+      "query": "а можно ли делать уточняющие отчеты для месячного отчета?",
+      "coverage": "insufficient",
+      "question_status": "unresolved",
+      "missing_aspects": [
+        "Разрешение или запрет формировать уточняющие отчеты для месячного отчета",
+        "Условия и порядок такого уточнения"
+      ],
+      "reason": "Все четыре пары отклонены: они описывают обычную месячную отчетность, первичный ввод сведений или фиксацию уровня достижения, но не уточняющие отчеты. Из принятых пар не остается ни одной, поэтому достаточного или хотя бы частичного ответа на вопрос о допустимости уточнения нет.",
+      "review_source": "no_gt_candidate_review"
+    }
+  ],
+  "qrels_construction": {
+    "batch_qrels": 1132,
+    "coverage_removed": 102,
+    "recovery_added": 31,
+    "final_review_input": 1061,
+    "final_review_accepted_original": 961,
+    "final_review_rejected_original": 100,
+    "final_review_new_evidence": 59,
+    "final_qrels": 1047,
+    "qrels_before_no_gt_review": 1020,
+    "reviewed_no_gt_candidate_pairs": 39,
+    "accepted_no_gt_pairs": 27,
+    "rejected_no_gt_pairs": 12,
+    "accepted_no_gt_relevance_2": 16,
+    "accepted_no_gt_relevance_1": 11,
+    "relevance_1": 103,
+    "relevance_2": 944
+  },
+  "no_gt_revision": {
+    "raw_search": {
+      "single_chunk_found": 6,
+      "multi_chunk_found": 9,
+      "no_information": 11,
+      "uncertain": 2
+    },
+    "input_candidates": 39,
+    "accepted_pairs": 27,
+    "rejected_pairs": 12,
+    "accepted_relevance_2": 16,
+    "accepted_relevance_1": 11,
+    "questions_with_accepted_pairs": 15,
+    "review_coverage": {
+      "sufficient": 7,
+      "partial": 8,
+      "insufficient": 2
+    },
+    "multi_chunk_sufficient": [
+      "row_0129",
+      "row_0331"
+    ]
+  },
+  "evidence_coverage": {
+    "qrel_pairs": 1047,
+    "evidence_pairs": 1047,
+    "matched_pairs": 1047,
+    "nonempty_evidence": 1047,
+    "verbatim_substring_of_current_chunk": 1047,
+    "nonempty_answer_aspect": 1047,
+    "external_citation_url_verified": false,
+    "external_citation_status": "needs_author_input"
+  }
+}

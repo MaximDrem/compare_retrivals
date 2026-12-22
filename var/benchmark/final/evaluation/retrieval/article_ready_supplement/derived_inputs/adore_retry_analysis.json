@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "grouping_protocol": "restored legacy 544 answerable groups",
+  "configuration_name": "ADORE-retry2",
+  "strict_seed0": {
+    "source_run": "full_primary_np3_mtp2_stochastic_seed0",
+    "technical_failures": 8,
+    "technical_failure_rate": 0.014705882352941176,
+    "failure_types": {
+      "judge_length_2048": 7,
+      "reformulator_length_512": 1
+    },
+    "metrics": {
+      "Final_Recall@60": 0.8176426820728291,
+      "Recall@10": 0.7311799719887955,
+      "nDCG@10": 0.6433792109375482,
+      "Hit@10": 0.8345588235294118
+    },
+    "strict_adore_minus_b1w_sensitivity": {
+      "mean_delta": -0.043714985994397756,
+      "mean_delta_percentage_points": -4.371498599439776,
+      "bootstrap_95_ci": [
+        -0.06939338235294118,
+        -0.0180700717787115
+      ],
+      "permutation_p": 0.0012998700129987,
+      "query_groups": 544,
+      "seeds": [
+        0
+      ],
+      "failed_groups_metric_policy": "zero",
+      "conclusion": "Strict ADORE remains significantly worse than B1W"
+    }
+  },
+  "retry_policy": {
+    "introduced_post_hoc_after_strict_failures": true,
+    "frozen_before_replacement_run": true,
+    "applies_to_systems": [
+      "ADORE"
+    ],
+    "uniform_across_all_systems": false,
+    "trigger": "finish_reason=length",
+    "max_additional_attempts_per_parse_attempt": 2,
+    "token_limits_unchanged": true,
+    "model_prompts_sampler_backends_unchanged": true
+  },
+  "composite_seed0": {
+    "is_ordinary_strict_run": false,
+    "status": "post-hoc technical repair with strict sensitivity retained",
+    "replacement_run": "full_primary_np3_mtp2_retry2_adore_seed0",
+    "selected_by_metrics": false,
+    "technical_failures": 0,
+    "retry_1_calls": 35,
+    "retry_2_calls": 1,
+    "metrics": {
+      "Final_Recall@60": 0.828702731092437,
+      "Recall@10": 0.7449973739495798,
+      "nDCG@10": 0.6600837291422947,
+      "Hit@10": 0.8529411764705882
+    },
+    "whole_run_replacement_rationale": "ADORE is iterative; only a whole-run replacement preserves downstream observations and ranking lineage. ADORE has no dependent systems.",
+    "non_adore_predictions_changed": false,
+    "component_hashes_recorded": true
+  },
+  "reporting_requirement": "Primary text names the configuration ADORE-retry2 and links the composite repair. Strict seed0 is reported as sensitivity/technical outcome; zero-failure wording always includes retry2."
+}

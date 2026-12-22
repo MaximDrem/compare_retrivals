@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "primary_protocol": "restored legacy punctuation-stripped grouping with 544 answerable groups",
+  "new_llm_calls": 0,
+  "questions_qrels_inputs_changed": false,
+  "reason_for_548": "The intermediate protocol preserved question marks and split four legacy clusters, giving four punctuation variants double weight.",
+  "resolution": "The original normalization, representative selection and qrels union were restored. Saved representative rankings were reused; no evaluation generation was rerun.",
+  "representative_rule": "First question row within each legacy group, matching saved score_retrieval.py questions[present[0]].",
+  "qrels_rule": "Per-chunk maximum across all variants.",
+  "qrels_equal_in_all_four_split_clusters": true,
+  "split_clusters": [
+    {
+      "legacy_group_id": "кем утверждено заключение впо",
+      "representative_query": "кем утверждено заключение ВПО?",
+      "representative_current_group_id": "query_20d539d504eddbaf",
+      "removed_duplicate_weight_group_id": "query_228375eac666432c",
+      "question_ids": [
+        "row_0010",
+        "row_0339"
+      ],
+      "qrels_equal": true,
+      "union_relevant_chunks": 1
+    },
+    {
+      "legacy_group_id": "что такое ведомственный проект",
+      "representative_query": "Что такое ведомственный проект?",
+      "representative_current_group_id": "query_26bdb2f9811dbe7d",
+      "removed_duplicate_weight_group_id": "query_52c5cab265301e7a",
+      "question_ids": [
+        "row_0020",
+        "row_0459"
+      ],
+      "qrels_equal": true,
+      "union_relevant_chunks": 2
+    },
+    {
+      "legacy_group_id": "что такое национальные проекты",
+      "representative_query": "что такое национальные проекты",
+      "representative_current_group_id": "query_245e5e2f79e230f3",
+      "removed_duplicate_weight_group_id": "query_6828d63a94995a28",
+      "question_ids": [
+        "row_0383",
+        "row_0457",
+        "row_0486"
+      ],
+      "qrels_equal": true,
+      "union_relevant_chunks": 3
+    },
+    {
+      "legacy_group_id": "что такое прокси показатель",
+      "representative_query": "Что такое прокси-показатель?",
+      "representative_current_group_id": "query_f2310b874ba6321d",
+      "removed_duplicate_weight_group_id": "query_34b8cff386064272",
+      "question_ids": [
+        "row_0027",
+        "row_0414",
+        "row_0569",
+        "row_0592"
+      ],
+      "qrels_equal": true,
+      "union_relevant_chunks": 4
+    }
+  ],
+  "input_sha256": {
+    "questions": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
+    "coverage": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
+    "qrels": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212",
+    "benchmark_manifest": "bf39fb64fea3bb8e186f15ca4c814953d277fdf32405fac7acf20d7f8e293a36"
+  },
+  "reporting_rule": "The article uses 544 throughout. The intermediate 548-group analysis is development history and is not mixed into final tables.",
+  "complete_old_group_id_list_available": false,
+  "reconstruction_verified_by": "Applying legacy normalization to unchanged inputs yields 544 groups and exactly these four two-way splits."
+}

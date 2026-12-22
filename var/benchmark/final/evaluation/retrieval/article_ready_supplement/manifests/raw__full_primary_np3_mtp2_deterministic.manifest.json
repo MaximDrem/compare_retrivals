@@ -1,0 +1,1031 @@
+{
+  "schema_version": 1,
+  "run_id": "full_primary_np3_mtp2_deterministic",
+  "created_at": "2026-12-14T22:56:39.943579+00:00",
+  "git_revision": "8963d81ffaf534da46e07e263bca8407b0eb5e4c",
+  "git_dirty": true,
+  "source_sha256": {
+    "requirements.txt": "6aae6548bb377623c45938009b31f7b84e5dc9a14449e3f0af51fda2f5790b90",
+    "src/common/chunk_store.py": "b48758de96ffa93e42b1cc99dfadb7cad3b15ae0f4c3f3d60130417b0d0b66d2",
+    "src/common/models.py": "bc82168865fe66e4eb2f99e052d3a72842fcebee1e6198b5d9441500cd94c47b",
+    "src/indexing/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/indexing/bm25_indexer.py": "7ace9cc53e92b0ee5a503a28d713d82fc654b918313a5b3811f10166481941f7",
+    "src/indexing/chunker.py": "216c8788f8bce3ebda38b3d659bbbab3a3576379f059f0e738547309ecc2f2f6",
+    "src/indexing/faiss_indexer.py": "2d83e103d604d7664281600646a006abc0e0dcf9f998a384be81e20734288641",
+    "src/indexing/lemma_bm25.py": "2a1ebab3482082e9d9ff01891f7105e4acb5032b32f8f03184f88805fc16c9b2",
+    "src/parser/__init__.py": "542621716fa63e02a777c39e81bcdd1029cfb95d3c9f280912cdacc8a143679e",
+    "src/parser/clean_markdown.py": "2d2e1764ac504a4670ea5735079c581b8a8042ff25260fb5dd0dfbe360d6cdae",
+    "src/parser/config.py": "01cc3f206208f3be5e4a4a818d91eaa34113ec25dc925d594435a96d6d6addf4",
+    "src/parser/docx_handler.py": "b4e4821c9cf666e26fc1da4c2f18544409d3dc441dec576b1c9b32a572b1993e",
+    "src/parser/markdown_cleaner.py": "a57f03f58b890cf59eea94f1355e87e6d02eadfe8b478fa0dc281516c3e08837",
+    "src/parser/ocr_client.py": "cd135a071440474186a6e0b2deec2c9564aa3d91cfd3d813f1efd5b1648f8f8a",
+    "src/parser/omml_to_latex.py": "e4e7c5868b00b01a913d982297ee2f59cbf6e13a30232fe67f1bac25244a8b80",
+    "src/parser/parser.py": "13e6eca0f290d50bc3fc4ec8922819b8b498af7fd836e29924929a65ae11df85",
+    "src/parser/pdf_handler.py": "d59bf9118aca252bdc641ae48fb907ae30a5d3de4f2158853916f669a7eb6e08",
+    "src/parser/xlsx_handler.py": "1436669271343ebbf703fbf3b0f584f19f849b27193a6834294d6b806c33dd93",
+    "src/retrieval_eval/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/retrieval_eval/adore.py": "a6e1e107dbdb4a80231d02fc984fc2678b9236d8d90699b475f77145afda845a",
+    "src/retrieval_eval/ar1.py": "3ebe8b7fcfb0bf0082686f1a060b2732f3791e19c2bd445fac9ada1cbaeb0f97",
+    "src/retrieval_eval/ar1_qa.py": "b610c41bdd8ead73366026f0baf42d51ce0ac634dbc0523f5e28def9db9db622",
+    "src/retrieval_eval/config.py": "3405b6dd6ad805369001cf64c441e842a3c75f31acd9ba909c1974ec298f3d6b",
+    "src/retrieval_eval/csqe.py": "e0457790cfd2956098eaa09b8ee1960350debc245897b3a664c5635b93badf4e",
+    "src/retrieval_eval/csqe_dense.py": "b919779c0d0e848d17f33a373842e0c8cc72e7a3fcf912b39154555c94cb8dbb",
+    "src/retrieval_eval/dataset.py": "da3a6b0bb953c96ac5f47ab745006f45860a654b73b7dd17cda81a21fea29092",
+    "src/retrieval_eval/full_protocol.py": "479f763744506b57ebebff1aca98edea2d6d989dfc3d8e57d987fdac890384b1",
+    "src/retrieval_eval/hyde.py": "d7169162330c05fadead1e00985aa8da7bb96ee6edd1bcf0b04b4f4cc628526d",
+    "src/retrieval_eval/io.py": "485a9395cfd07bf0050660a3029fa63faf4dd16f98cf8d67878fc5c0b8bee213",
+    "src/retrieval_eval/metrics.py": "34ffcb0bfd683d40812c65ca553e27283fe796d75ab0a675025c4150be75d787",
+    "src/retrieval_eval/mugi.py": "16420c5a9a2fb61ac787cf5fda0b5f57ffcd3eb496fdd8f0bf0df116b703f25c",
+    "src/retrieval_eval/mugi_dense.py": "51d951457c6b3dd2930f139717e69b3dd4dc1e6ad0151d7425e751f6e3b2a007",
+    "src/retrieval_eval/mugi_hybrid.py": "41c133798a62b8093ed20ff5ddc8c90d2abc7824e1b9cbee8bdf6cf3b40c1e98",
+    "src/retrieval_eval/provenance.py": "b6f17b98ee9234b6105cafe644deb99cfae06a25b4f4068d0e0d0d7c65c586ec",
+    "src/retrieval_eval/query2doc.py": "d5d5c7e7b7f7c8c8c48d6f8ddd4f2a00999a5036ecf05c8cee42b3aacfa124c3",
+    "src/retrieval_eval/query2doc_dense.py": "28505f6621cb3a0743869088f357fbcfa50335e44eb82651fa771e6472831cf0",
+    "src/retrieval_eval/repro_audit.py": "f1ddd1a5079baaa344d0669906c0f1756284b4d9f789b3f9cd477e593c76a7f9",
+    "src/retrieval_eval/reranker.py": "7bb689c18ba2b4ac4bd56abb164cf8fb6a67bd443a6caca379744b2a2ce6826b",
+    "src/retrieval_eval/run.py": "1ccdc4155430d519b414638a4cd32c219aff87be139145fe90be6fe3eb093e07",
+    "src/retrieval_eval/runner.py": "3fad6d813e04f3abb4d7a4000696f5b41efe731885b0b661a92afd7ba85ce4da",
+    "src/retrieval_eval/seed_aggregate.py": "4ba4299952456522c86f16001ee93d10e3ae802faacea3664e413a6ee471ecad",
+    "src/retrieval_eval/systems.py": "253c12e16344cc06becf3d3503d3e2b69b41a35ea6aadfa8ba1f6d899299ab70",
+    "src/retrieval_eval/types.py": "3539c1c8af80dce528f135168f6f65718f88bdd2c6c67e5bdca8cdde47451b15",
+    "src/scripts/build_indices.py": "f336e9e9d6f5acbfe4f6804c8bcc5639f8d30f9ddaa841d9805454399674eeb8",
+    "src/scripts/prepare_annotation_packs.py": "3223069ab58ea056d70dafebc9f9dd46de463ef04fe805d855b0a90846a62e59"
+  },
+  "python": "3.12.13",
+  "runtime": {
+    "llama_cpp": {
+      "observed_at": "2026-12-14T21:48:50.627218+00:00",
+      "endpoint_origin": "http://127.0.0.1:8070",
+      "server_process": {
+        "argv": [
+          "llama-server",
+          "-m",
+          "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf",
+          "-a",
+          "qwen36-35b",
+          "-ngl",
+          "999",
+          "-c",
+          "147456",
+          "-np",
+          "3",
+          "-b",
+          "4096",
+          "-ub",
+          "512",
+          "-fa",
+          "on",
+          "--jinja",
+          "--reasoning-format",
+          "deepseek",
+          "-ctk",
+          "q8_0",
+          "-ctv",
+          "q8_0",
+          "--spec-type",
+          "draft-mtp",
+          "--spec-draft-n-max",
+          "2",
+          "-ctkd",
+          "q8_0",
+          "-ctvd",
+          "q8_0",
+          "--temp",
+          "0.7",
+          "--top-p",
+          "0.8",
+          "--top-k",
+          "20",
+          "--presence-penalty",
+          "1.5",
+          "--metrics",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8070"
+        ]
+      },
+      "effective_fields_not_exposed": [
+        "threads",
+        "threads_batch",
+        "continuous_batching"
+      ],
+      "props": {
+        "build_info": "b12977-1579b0254",
+        "total_slots": 3,
+        "model_alias": "qwen36-35b",
+        "model_ftype": "IQ4_XS - 4.25 bpw",
+        "model_path": "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf",
+        "modalities": {
+          "vision": false,
+          "video": false,
+          "audio": false
+        },
+        "is_sleeping": false,
+        "default_generation_settings": {
+          "params": {
+            "seed": 4294967295,
+            "temperature": 0.699999988079071,
+            "dynatemp_range": 0.0,
+            "dynatemp_exponent": 1.0,
+            "top_k": 20,
+            "top_p": 0.800000011920929,
+            "min_p": 0.05000000074505806,
+            "top_n_sigma": -1.0,
+            "xtc_probability": 0.0,
+            "xtc_threshold": 0.10000000149011612,
+            "typical_p": 1.0,
+            "repeat_last_n": 64,
+            "repeat_penalty": 1.0,
+            "presence_penalty": 1.5,
+            "frequency_penalty": 0.0,
+            "dry_multiplier": 0.0,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 64,
+            "mirostat": 0,
+            "mirostat_tau": 5.0,
+            "mirostat_eta": 0.10000000149011612,
+            "adaptive_target": -1.0,
+            "adaptive_decay": 0.8999999761581421,
+            "max_tokens": -1,
+            "n_predict": -1,
+            "n_keep": 0,
+            "n_discard": 0,
+            "ignore_eos": false,
+            "stream": false,
+            "n_probs": 0,
+            "min_keep": 0,
+            "chat_format": "Content-only",
+            "reasoning_format": "none",
+            "reasoning_in_content": false,
+            "generation_prompt": "",
+            "samplers": [
+              "penalties",
+              "dry",
+              "top_n_sigma",
+              "top_k",
+              "typ_p",
+              "top_p",
+              "min_p",
+              "xtc",
+              "temperature"
+            ],
+            "speculative.types": "none",
+            "timings_per_token": false,
+            "post_sampling_probs": false,
+            "backend_sampling": false,
+            "lora": []
+          },
+          "n_ctx": 49152
+        }
+      },
+      "chat_template_sha256": "55d4931433fe502b794226ee7f4d206a6bdd436ac9f80eb7d8ebb4c639f9ea0c",
+      "model_size_bytes": 18209036576
+    }
+  },
+  "performance": {
+    "run_wall_clock_seconds": 4069.2989800220003,
+    "evaluation_wall_clock_seconds": 4060.0903061129998,
+    "unique_query_groups": 548,
+    "system_group_evaluations": 2192,
+    "groups_per_hour": 485.900522219836,
+    "system_group_evaluations_per_hour": 1943.602088879344,
+    "parallel_query_workers": 3,
+    "parallel_query_systems": [],
+    "llm_scheduler": null,
+    "latency_semantics": "per-query wall latency includes queueing; dependent cumulative latency need not equal concurrent run wall time"
+  },
+  "evaluation": {
+    "base_seed": 0,
+    "frozen_seed_schedule": [
+      0,
+      1,
+      2
+    ],
+    "aggregation_unit": "unique-query macro within each base_seed",
+    "llm_max_in_flight": 3,
+    "parallel_query_workers": 3
+  },
+  "systems": [
+    "BM25",
+    "BM25+RM3",
+    "Dense-Jina",
+    "B1W"
+  ],
+  "models": {
+    "llm_artifact": {
+      "path": "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf",
+      "size_bytes": 18209036576,
+      "sha256": "df27a780435b7b45c2597536112ea3cb091f8544c3d0c3318d9f4258b31f7adf"
+    },
+    "dense": {
+      "name": "jinaai/jina-embeddings-v5-text-small",
+      "revision": "dd76d535f5447ca3897a9c893fb1e612ead98192",
+      "device": "cuda"
+    },
+    "query2doc": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0
+    },
+    "csqe": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0
+    },
+    "adore": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0,
+      "quantization": "IQ4_XS"
+    },
+    "ar1": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0,
+      "quantization": "IQ4_XS",
+      "backend": "llama.cpp-chat-completions"
+    },
+    "ar1_qa": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0,
+      "quantization": "IQ4_XS",
+      "backend": "llama.cpp-chat-completions"
+    },
+    "mugi": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0
+    },
+    "hyde": {
+      "name": "qwen36-35b",
+      "endpoint": "http://127.0.0.1:8070/v1/chat/completions",
+      "timeout_seconds": 120.0
+    },
+    "reranker": {
+      "name": "jinaai/jina-reranker-v3.5",
+      "revision": "e8a93f33f0b22108f8c2364f8484ce3422552fbc",
+      "device": "cuda",
+      "dtype": "auto",
+      "max_context_tokens": 32768
+    }
+  },
+  "retrieval": {
+    "candidate_k": 60,
+    "final_k": 60,
+    "rrf_k": 60,
+    "bm25": {
+      "k1": 0.9,
+      "b": 0.4
+    },
+    "rm3": {
+      "implementation": "pyserini-python",
+      "fb_docs": 10,
+      "fb_terms": 10,
+      "original_query_weight": 0.5,
+      "filter_terms": false
+    },
+    "query2doc": {
+      "paper": "https://aclanthology.org/2023.emnlp-main.585/",
+      "few_shot_source": "Wang et al. (2023), Table 11; four fixed MS-MARCO training examples",
+      "few_shot_count": 4,
+      "prompt_sha256": "c1942d41430a685b63ecdf3e554c5278f1c108046b5f615db68e2f21468c563f",
+      "num_pseudo_documents": 1,
+      "query_repetitions": 5,
+      "generation": {
+        "max_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "dry_multiplier": 0.0,
+        "dry_base": 1.75,
+        "dry_allowed_length": 2,
+        "seed": 0,
+        "enable_thinking": false,
+        "reasoning_format": "deepseek"
+      }
+    },
+    "query2doc_dense_jina": {
+      "paper": "https://aclanthology.org/2023.emnlp-main.585/",
+      "paired_system": "Query2doc",
+      "source_generation_artifact": null,
+      "backend": "shared-dense-jina-faiss",
+      "integration": "original-query[SEP]accepted-pseudo-document",
+      "query_repetitions_for_dense": false,
+      "embedding_averaging": false,
+      "new_llm_calls": 0,
+      "prompt_sha256": "c1942d41430a685b63ecdf3e554c5278f1c108046b5f615db68e2f21468c563f",
+      "num_pseudo_documents": 1,
+      "generation": {
+        "max_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "dry_multiplier": 0.0,
+        "dry_base": 1.75,
+        "dry_allowed_length": 2,
+        "seed": 0,
+        "enable_thinking": false,
+        "reasoning_format": "deepseek"
+      },
+      "adaptations": [
+        "accepted Query2doc BM25 pseudo-documents reused without new LLM calls",
+        "original query and pseudo-document joined with [SEP] and encoded once",
+        "shared Dense-Jina encoder and existing FAISS index replace only the BM25 backend",
+        "common canonical-ID validation, Jina reranker and scorer retained"
+      ]
+    },
+    "csqe": {
+      "paper": "https://aclanthology.org/2024.eacl-short.34/",
+      "code": "https://github.com/Yibin-Lei/CSQE",
+      "reproduction_status": "adaptation-not-exact-reproduction",
+      "prompt_sha256": "5abf848eabd8916fccc01735817de8ce10a4685bee3ff4257584d98051df514b",
+      "one_shot_source": "Russian translation and verbatim-output adaptation of Lei et al. (2024), Appendix A.1 and reference csqe.py; fixed TREC DL19 example",
+      "prompt_adaptation": "russian-translation-russian-only-verbatim-extraction",
+      "initial_retrieval": {
+        "backend": "shared-lucene-bm25",
+        "depth": 10,
+        "document_tokenizer": "spacy-blank-ru",
+        "max_document_tokens": 128,
+        "max_document_characters": 1280,
+        "qrels_used": false
+      },
+      "expansion": {
+        "keqe_generations": 2,
+        "corpus_generations": 2,
+        "query_repetitions": 2,
+        "key_sentence_extraction": "double-quoted-spans-joined-with-spaces",
+        "combination": "query-repetitions-keqe-and-corpus-sentences",
+        "lowercase": true
+      },
+      "final_backend": "shared-lucene-bm25",
+      "adaptations": [
+        "GPT-3.5-Turbo-0301 replaced by configured local LLM via llama.cpp",
+        "temperature changed from 1.0 to 0.7 and fixed llama.cpp sampling parameters added",
+        "English spaCy tokenizer replaced by Russian tokenizer",
+        "prompts and one-shot translated to Russian with Russian-only verbatim output instructions",
+        "shared RussianAnalyzer BM25 and common 60-ID reranking pipeline"
+      ],
+      "generation": {
+        "request_count": 2,
+        "n_per_request": 2,
+        "seed_strategy": "seed for KEQE; seed + 1 for corpus extraction",
+        "max_tokens": 4096,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "seed": 0,
+        "enable_thinking": false
+      }
+    },
+    "csqe_dense_jina": {
+      "paper": "https://aclanthology.org/2024.eacl-short.34/",
+      "paper_sections": [
+        "4.2"
+      ],
+      "code": "https://github.com/Yibin-Lei/CSQE",
+      "reproduction_status": "dense-backend-adaptation-not-exact-reproduction",
+      "paired_system": "CSQE",
+      "source_generation_artifact": null,
+      "backend": {
+        "initial": "shared-lucene-bm25",
+        "final": "shared-dense-jina-faiss"
+      },
+      "initial_depth": 10,
+      "initial_document_ids_match_paired_run": true,
+      "integration": "arithmetic-mean(original-query,individual-keqe,individual-extracted-corpus)",
+      "separate_query_and_expansion_encoding": true,
+      "embedding_aggregation": "unweighted-arithmetic-mean",
+      "post_aggregation_normalization": false,
+      "bm25_expanded_query_encoded": false,
+      "candidate_pool": "full-existing-faiss-index",
+      "candidate_k": 60,
+      "dense_model": "jinaai/jina-embeddings-v5-text-small",
+      "dense_revision": "dd76d535f5447ca3897a9c893fb1e612ead98192",
+      "faiss_metric": "inner-product",
+      "new_llm_calls": 0,
+      "prompt_sha256": "5abf848eabd8916fccc01735817de8ce10a4685bee3ff4257584d98051df514b",
+      "generation": {
+        "request_count": 2,
+        "n_per_request": 2,
+        "seed_strategy": "seed for KEQE; seed + 1 for corpus extraction",
+        "max_tokens": 4096,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "seed": 0,
+        "enable_thinking": false
+      },
+      "adaptations": [
+        "accepted CSQE BM25 expansions reused without new LLM calls",
+        "current shared BM25 top-k initial IDs are checked against the paired run",
+        "original Contriever replaced by configured Dense-Jina at its immutable revision",
+        "original query, KEQE responses and extracted corpus expansions encoded separately and averaged without weights",
+        "BM25 concatenated expanded query is not used as dense encoder input",
+        "common canonical-ID validation, Jina reranker and scorer retained"
+      ]
+    },
+    "adore": {
+      "paper": "https://arxiv.org/abs/2606.13905",
+      "paper_version": "v2",
+      "code": "https://github.com/aminbigdeli/ADORE",
+      "reference_commit": "288e9897af910f18934adb924034318406ea680e",
+      "querygym_commit": "e355bdd26dc43aba90c4440d5c14ad6c9748a2f8",
+      "reproduction_status": "published-method-adaptation-not-exact-reproduction",
+      "prompt_configuration": "russian-reference-v1",
+      "prompt_selection": "single-fixed-primary-no-smoke-tuning",
+      "prompt_sha256": "bbe660f00290dcdbc2980a40a598ad33bcb99401ea187e5d254e3092c3d69944",
+      "prompts": {
+        "zero_shot_system": {
+          "text": "Ты — PassageGenGPT, ИИ, способный генерировать краткие, информативные и ясные псевдофрагменты на определённые темы. Генерируй фрагменты на русском языке. Названия, номера, даты, сокращения и идентификаторы сохраняй в исходной форме.",
+          "sha256": "740b4b23217ade7b3361bbe0d6ea61dfaed4b7b0610a19d31dd7bbc35df503b4"
+        },
+        "zero_shot_user_template": {
+          "text": "Сгенерируй один фрагмент, релевантный следующему запросу: '{query}'. Фрагмент должен быть кратким, информативным и ясным.",
+          "sha256": "73cfa6d3d5fc092f68715c7ca0b1e75c58a58fc9aff841fc9752a27cf168b7c5"
+        },
+        "zero_shot_assistant": {
+          "text": "Вот фрагмент, релевантный запросу:",
+          "sha256": "75d343dd1026f3b89fbcacb17fd2b6884723a5ff463e475d6baf36ac1d5fe208"
+        },
+        "iterative_system": {
+          "text": "Ты пишешь основанные на корпусе фрагменты, которые расширяют поисковый запрос для нахождения более релевантных документов. Ретривер сопоставляет точное лексическое содержимое, поэтому дословно используй отличительные лексические опорные элементы релевантных доказательств — синонимы и перефразировки не совпадут. Генерируй фрагмент на русском языке. Названия, номера, даты, сокращения, идентификаторы и дословные цитаты из chunks сохраняй в исходной форме.",
+          "sha256": "86249f187c298e435da82f2048ea2eeae308002d0fa4bda17e9a3c99d47c7b65"
+        },
+        "iterative_user_template": {
+          "text": "ORIGINAL QUERY: {q0}\n\nRELEVANT EVIDENCE (оценено относительно ORIGINAL QUERY; лексический профиль релевантной области корпуса — дословно используй его именованные сущности, числа, единицы измерения, сокращения и короткие технические формулировки):\n  [score 3] {score3_block}\n  [score 2] {score2_block}\n\nAVOID EVIDENCE (ложные срабатывания ретривера; их отличительные фразы являются шумом — НЕ используй их повторно):\n  [score 1, intent-drifted] {score1_block}\n  [score 0, irrelevant]     {score0_block}\n\nНапиши один новый фрагмент, который:\n  1. Дословно использует отличительные лексические опорные элементы из RELEVANT EVIDENCE (не заменяй синонимами редкие технические термины, именованные сущности, единицы измерения и числа).\n  2. Раскрывает тот аспект ORIGINAL QUERY, который ещё не исчерпан релевантными доказательствами.\n  3. Выглядит как настоящий документ из того же корпуса и в том же стиле, что и релевантные доказательства (без списков, markdown и метакомментариев).\n  4. Избегает отличительной лексики из AVOID EVIDENCE.\n  5. Остаётся фактически обоснованным релевантными доказательствами; не выдумывай сущности или статистику, которую они не подтверждают.\n\nВыведи ТОЛЬКО текст фрагмента на русском языке, ничего больше.",
+          "sha256": "de4fc3180810be35e4d31cdd24c0b2395776f5eec2d6529c70cdfcf0e6571158"
+        },
+        "judge_user_template": {
+          "text": "По запросу и фрагменту выставь оценку по целочисленной шкале от 0 до 3 со следующими значениями:\n0 = фрагмент не имеет никакого отношения к запросу,\n1 = фрагмент кажется связанным с запросом, но не отвечает на него,\n2 = фрагмент содержит некоторый ответ на запрос, но ответ может быть немного неясным или скрытым среди посторонней информации,\n3 = фрагмент посвящён запросу и содержит точный ответ.\n\nВажная инструкция: присваивай категорию 1, если фрагмент в некоторой степени связан с темой, но не полностью, категорию 2, если фрагмент содержит что-то очень важное, относящееся ко всей теме, но также содержит дополнительную информацию, и категорию 3, если фрагмент относится только и целиком к теме. Если ничто из перечисленного не подходит, присваивай категорию 0.\n\nQuery: {query}\nPassage: {passage}\n\nРаздели эту задачу на шаги:\nОпредели основное намерение поиска.\nОцени, насколько содержимое соответствует вероятному намерению запроса (M).\nОцени, насколько фрагмент заслуживает доверия (T).\nУчитывая указанные аспекты и относительную важность каждого из них, определи итоговую оценку (O). Итоговая оценка должна быть только целым числом.\nНе включай код в результат. Все пояснения должны быть на русском языке. Выведи оценку в формате: ##final score: score без каких-либо рассуждений.",
+          "sha256": "ca4539e49d84c85bf8f9122853266f1bd2f11fa1712923b9c6f71bfa7d4ca7cb"
+        }
+      },
+      "algorithm": {
+        "loop": [
+          "Adapt",
+          "Observe",
+          "Relevance Evaluate"
+        ],
+        "round_1": "zero-shot pseudo-passages",
+        "rounds_2_plus": "previous-round graded retrieval feedback",
+        "relevance_assessor": "local-llm-umbrela-no-qrels",
+        "final_ranking": "one-last-shared-bm25-search-from-last-round-pseudo-passages"
+      },
+      "max_rounds": 5,
+      "k_pseudo_refs": 5,
+      "alpha_repeat": 5,
+      "retrieval_depth": 1000,
+      "judge_depth": 10,
+      "evidence_scope": "previous_round",
+      "termination": {
+        "all_score_3": true,
+        "coverage_saturation": true,
+        "min_new_docs": 1,
+        "consecutive_rounds": 2,
+        "round_budget": 5
+      },
+      "backend": "shared-lucene-bm25-russian-analyzer",
+      "final_candidate_limit": 60,
+      "qrels_used": false,
+      "observations": {
+        "canonical_chunk_ids": true,
+        "raw_chunk_text": "full-unmodified",
+        "numeric_retrieval_scores_exposed_to_llm": false,
+        "read_tool": false
+      },
+      "output_schema": {
+        "reformulator": "plain-text pseudo-passage",
+        "judge": "##final score: [0-3]",
+        "feedback_labels": [
+          "[score 3]",
+          "[score 2]",
+          "[score 1, intent-drifted]",
+          "[score 0, irrelevant]"
+        ]
+      },
+      "generation": {
+        "reformulator_max_tokens": 512,
+        "judge_max_tokens": 2048,
+        "num_threads": 3,
+        "base_seed": 0,
+        "seed_strategy": "sha256-json-call-identity-first-8-bytes-plus-base-seed-masked-to-31-bits",
+        "call_identity_fields": [
+          "query",
+          "round_idx",
+          "role",
+          "call_index",
+          "retry",
+          "chunk_id"
+        ],
+        "call_seeds": [],
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "presence_penalty": 1.5,
+        "extra_body": {
+          "top_k": 20,
+          "min_p": 0.0,
+          "repeat_penalty": 1.0,
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        },
+        "judge_parse_retries": 1
+      },
+      "original_configuration_differences": [
+        "GPT-4.1 reformulator and judge replaced by configured local LLM via llama.cpp port 8070",
+        "reformulator temperature 1.0 and judge temperature 0.0 both fixed to 0.7; top_p=0.8, min_p=0.0, top_k=20, repeat_penalty=1.0 and enable_thinking=false; other sampling parameters are recorded in generation",
+        "reference English prompts translated to Russian; structured labels and judge output schema preserved",
+        "shared RussianAnalyzer BM25 uses the common k1/b and final 60-ID candidate cap instead of a separate index and 1000-ID output",
+        "model-facing evidence uses canonical chunk IDs and full raw chunk text without reference 500-token/320-character truncation or BM25 scores",
+        "benchmark qrels are unavailable to and unused by the LLM relevance assessor",
+        "reformulator max_tokens increased from 128 to 512 and judge max_tokens from 256 to 2048 so local Qwen outputs are not truncated before completion",
+        "within-round LLM fan-out capped at 3 concurrent requests to match the available llama.cpp slots; query groups remain sequential",
+        "deterministic 31-bit per-call seeds are derived from query/round/role/call/retry/chunk identity and recorded with every call",
+        "generation or judge-parse failure uses the last completed-round ranking when available; reference quality/coverage stopping rules are unchanged",
+        "OpenAI disk caching and transient network retries are not enabled; the reference UMBRELA parse retry is preserved"
+      ]
+    },
+    "ar1": {
+      "paper": "https://arxiv.org/abs/2210.03629",
+      "code": "https://github.com/ysymyth/ReAct",
+      "reproduction_status": "react-inspired-retrieval-agent-not-reference-reproduction",
+      "prompt_configuration": "russian-react-json-v3",
+      "prompt_selection": "single-fixed-primary-no-smoke-tuning",
+      "prompt_sha256": "de4f0753cf9bcc7ee1881419a2ed40fe3b5fcac12e3ce7e97654bf3307f8a13a",
+      "prompts": {
+        "system": {
+          "text": "Ты — одиночный ReAct-агент для поиска доказательств. Работай только с исходным вопросом и наблюдениями search. Доступны ровно два действия: search и finish.\n\nДействие search принимает сформированный тобой поисковый запрос и возвращает canonical chunk IDs вместе с полным исходным текстом найденных chunks. Оценивай релевантность только по вопросу и содержимому chunks. Если доказательств недостаточно, сформулируй targeted follow-up: новый запрос должен восполнять конкретный пробел, а не повторять предыдущий поиск без изменений. Когда доказательства достаточны или дальнейший поиск не нужен, выбери finish. Простой вопрос можно завершить после одного search.\n\nВыбирай все observed chunks, релевантные вопросу или его существенным аспектам, включая определения, условия, исключения, сроки и связанные положения. Не ограничивай результат минимальным набором, достаточным для краткого ответа. Не добавляй нерелевантные chunks и не стремись к заданному числу IDs.\n\nНа finish верни observed canonical IDs в желаемом порядке убывания релевантности. Не включай не наблюдавшиеся ID и дубли. Допускается пустой список. Не требуй и не выдумывай инструмент чтения: полный raw text уже находится в наблюдении. Числовые retrieval scores отсутствуют и не должны выдумываться.\n\nВсе рассуждения и генерируемые поисковые запросы пиши на русском языке. Названия, номера, даты, сокращения, идентификаторы, допустимые латинские обозначения и дословные цитаты сохраняй в исходной форме. Не переводи и не изменяй raw text chunks.\n\nВыводи ровно один JSON-объект без markdown и пояснений в одном из двух форматов:\n{\"thought\":\"краткое обоснование\",\"action\":\"search\",\"query\":\"поисковый запрос\"}\n{\"thought\":\"краткое обоснование\",\"action\":\"finish\",\"selected_chunk_ids\":[\"canonical-id-1\",\"canonical-id-2\"]}",
+          "sha256": "346742b0a72b437b97c7521b1fc01b397d598fcec961841d41d43c8a9ab315af"
+        },
+        "user_template": {
+          "text": "Исходный вопрос:\n{query}\n\nТекущий шаг: {step} из {max_episode_steps}. Выполнено searches: {searches} из не более чем {max_searches}. Получено backend raw hits: {backend_raw_hits} из не более чем {backend_raw_hit_budget}; fused candidate positions после RRF: {fused_candidate_positions} из не более чем {fused_candidate_budget}. Каждый следующий search запрашивает не более {per_search_depth} позиций в BM25 и не более {per_search_depth} позиций в Dense-Jina до RRF и возвращает не более {per_search_depth} fused positions. Это верхние технические ограничения, а не обязательные количества. На последнем шаге новый search запрещён; при выборе search будет выполнен finalize-only вызов.\n\nИстория actions и observations:\n{history}\n\nВыбери search с targeted follow-up или finish и верни один JSON-объект по заданной схеме.",
+          "sha256": "3a7bfac1989d8d4e507ac8f2e94dc47e1d9531ee7383563d5cc6be7f1e87e443"
+        },
+        "finalize_user_template": {
+          "text": "Исходный вопрос:\n{query}\n\nПричина finalization: {trigger}. Новый search запрещён. Используй только текущие observed chunks и самостоятельно выбери 0..60 canonical IDs по retrieval-цели из системной инструкции. Это не discovered-pool fallback и не backfill.\n\nПредыдущие thoughts и actions:\n{action_history}\n\nТекущие observed chunks с полным raw text:\n{observed_chunks}\n\nВерни только finish JSON-объект по finish-only схеме.",
+          "sha256": "17f1bf4226418d74b57601a65477a335f1058f2fd5fca471a9058ff8cc28ab1a"
+        }
+      },
+      "model_artifact_sha256": "df27a780435b7b45c2597536112ea3cb091f8544c3d0c3318d9f4258b31f7adf",
+      "structured_output": {
+        "response_format": "json_schema",
+        "backend": "llama.cpp-json-schema",
+        "strict": true,
+        "action_schema_sha256": "6f44e96d69b5d86ea5c89bad4fec93ba80e6a4e826030342e97aea703e9c4634",
+        "finish_action_schema_sha256": "d381cb4bc8855ec3a731b1d6d0c40363cbaee12257c581d2a68f37b0bb06ce7e",
+        "invalid_response_retries": 1,
+        "retry_identity_and_seed": "separate-retry-field",
+        "raw_response_persisted_before_parsing": true,
+        "repeated_invalid_response": "technical-failure"
+      },
+      "algorithm": {
+        "agents": 1,
+        "loop": [
+          "Thought",
+          "Action",
+          "Observation"
+        ],
+        "actions": [
+          "search",
+          "finish"
+        ],
+        "targeted_follow_up": true,
+        "qa_agents": 0,
+        "additional_agents": 0,
+        "required_searches": null,
+        "required_selected_chunks": null,
+        "budget_exhaustion": "one-finalize-only-call-with-current-observed-chunks",
+        "finalize_only_actions": [
+          "finish"
+        ]
+      },
+      "backend": {
+        "sparse": "shared-lucene-bm25-russian-analyzer",
+        "dense": "shared-dense-jina-faiss",
+        "fusion": "existing-b1w-reciprocal-rank-fusion",
+        "rrf_k": 60,
+        "per_search_depth": 15,
+        "backend_raw_hits": "pre-rrf-bm25-plus-dense-positions",
+        "fused_candidate_positions": "post-rrf-positions",
+        "internal_reranker": false,
+        "common_jina_reranker": true,
+        "common_scorer": true
+      },
+      "safety_limits": {
+        "max_episode_steps": 6,
+        "max_searches": 4,
+        "backend_raw_hit_budget": 120,
+        "backend_raw_hit_budget_unit": "pre-rrf-bm25-plus-dense-positions",
+        "fused_candidate_budget": 60,
+        "fused_candidate_budget_unit": "post-rrf-fused-positions"
+      },
+      "observations": {
+        "canonical_chunk_ids": true,
+        "raw_chunk_text": "full-unmodified",
+        "numeric_retrieval_scores_exposed_to_llm": false,
+        "read_tool": false,
+        "history_preserved_within_episode": true
+      },
+      "selection": {
+        "source": "agent-observed-canonical-ids-only",
+        "minimum": 0,
+        "maximum": 60,
+        "duplicates": false,
+        "agent_order_preserved_before_common_reranker": true,
+        "automatic_discovered_backfill": false,
+        "unknown_or_unobserved_ids": "rejected-and-recorded-in-trace"
+      },
+      "generation": {
+        "max_tokens": 2048,
+        "n_per_decision": 1,
+        "base_seed": 0,
+        "seed_strategy": "base-seed-plus-sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
+        "call_identity_fields": [
+          "query",
+          "step",
+          "role",
+          "call_index",
+          "retry",
+          "chunk_id"
+        ],
+        "call_seeds": [],
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "presence_penalty": 1.5,
+        "extra_body": {
+          "top_k": 20,
+          "min_p": 0.0,
+          "repeat_penalty": 1.0,
+          "chat_template_kwargs": {
+            "enable_thinking": false
+          }
+        },
+        "parse_retries": 1
+      },
+      "qrels_used": false,
+      "diagnostics": {
+        "selection_qrels_access": "runner-only-post-hoc-common-scorer",
+        "per_query_artifact": "per_query_metrics.jsonl:ar1_selection",
+        "selection_metrics": [
+          "observed_pool_recall",
+          "selected_recall",
+          "observed_relevant_retained",
+          "agent_selection_relevant_losses"
+        ],
+        "finalization_and_retry_statistics": true
+      },
+      "adaptations": [
+        "ReAct is used as a design reference for a single retrieval agent, not as a reference implementation",
+        "search uses the existing B1W BM25 and Dense-Jina hybrid with existing RRF at fixed per-search depth",
+        "search observations contain canonical IDs and full raw chunk text with no separate read tool or numeric retrieval scores",
+        "the same agent chooses targeted follow-up searches or finish and filters its own observed IDs without discovered-pool backfill",
+        "llama.cpp strict JSON schemas constrain search/finish actions and finalize-only finish responses; one invalid-response retry uses a distinct identity and seed",
+        "max-search, raw-hit and episode limits trigger one agent finalize-only selection from current observed evidence rather than a discovered-pool fallback",
+        "separate fixed pre-RRF backend and post-RRF fused-position budgets restore four full-depth hybrid searches",
+        "post-hoc selection diagnostics use qrels only in the common runner after retrieval and never enter model-facing payloads",
+        "Russian model-facing prompts and generated queries preserve identifiers and verbatim raw chunk text",
+        "deterministic per-decision seeds bind configured base seed to query/step/role/call/retry/chunk identity",
+        "common candidate validation, Jina reranker, strict technical-failure scoring and common metrics are retained"
+      ]
+    },
+    "ar1_qa": {
+      "paper": "https://arxiv.org/abs/2210.03629",
+      "completeness_pattern": "https://arxiv.org/abs/2506.16988",
+      "reproduction_status": "react-inspired-retrieval-agent-with-external-qa-sufficiency-adaptation",
+      "prompt_configuration": "russian-react-external-qa-json-v1",
+      "prompt_selection": "single-fixed-primary-no-smoke-tuning",
+      "prompt_sha256": "907b82ef00ad8c81ebf11958a58407388099b1b9e1135a1c8f235a97435fde80",
+      "prompts": {
+        "system": {
+          "text": "Ты — одиночный ReAct-агент для поиска доказательств. Работай только с исходным вопросом, наблюдениями search и обратной связью внешнего QA. Доступны ровно два действия: search и finish.\n\nДействие search принимает сформированный тобой поисковый запрос и возвращает canonical chunk IDs вместе с полным исходным текстом найденных chunks. Оценивай релевантность только по вопросу и содержимому chunks. Если доказательств недостаточно, сформулируй targeted follow-up: новый запрос должен восполнять конкретный пробел, а не повторять предыдущий поиск без изменений. Внешний QA может добавить в историю targeted follow-up и его search observation; учитывай указанные missing facets, но финальный выбор всегда выполняй самостоятельно. Простой вопрос можно завершить после одного search.\n\nВыбирай все observed chunks, релевантные вопросу или его существенным аспектам, включая определения, условия, исключения, сроки и связанные положения. Не ограничивай результат минимальным набором, достаточным для краткого ответа. Не добавляй нерелевантные chunks и не стремись к заданному числу IDs.\n\nНа finish верни observed canonical IDs в желаемом порядке убывания релевантности. Не включай не наблюдавшиеся ID и дубли. Допускается пустой список. Не требуй и не выдумывай инструмент чтения: полный raw text уже находится в наблюдении. Числовые retrieval scores отсутствуют и не должны выдумываться.\n\nВсе рассуждения и генерируемые поисковые запросы пиши на русском языке. Названия, номера, даты, сокращения, идентификаторы, допустимые латинские обозначения и дословные цитаты сохраняй в исходной форме. Не переводи и не изменяй raw text chunks.\n\nВыводи ровно один JSON-объект без markdown и пояснений в одном из двух форматов:\n{\"thought\":\"краткое обоснование\",\"action\":\"search\",\"query\":\"поисковый запрос\"}\n{\"thought\":\"краткое обоснование\",\"action\":\"finish\",\"selected_chunk_ids\":[\"canonical-id-1\",\"canonical-id-2\"]}",
+          "sha256": "1c8856dffb2476d5e6639869f492d84e21592ab4883686b3e1468b86667f2a9b"
+        },
+        "user_template": {
+          "text": "Исходный вопрос:\n{query}\n\nТекущий шаг: {step} из {max_episode_steps}. Выполнено searches: {searches} из не более чем {max_searches}. Получено backend raw hits: {backend_raw_hits} из не более чем {backend_raw_hit_budget}; fused candidate positions после RRF: {fused_candidate_positions} из не более чем {fused_candidate_budget}. Каждый следующий search запрашивает не более {per_search_depth} позиций в BM25 и не более {per_search_depth} позиций в Dense-Jina до RRF и возвращает не более {per_search_depth} fused positions. Это верхние технические ограничения, а не обязательные количества. На последнем шаге новый search запрещён; при выборе search будет выполнен finalize-only вызов.\n\nИстория actions, observations и QA feedback:\n{history}\n\nВыбери search с targeted follow-up или finish и верни один JSON-объект по заданной схеме.",
+          "sha256": "8d0ff8fe05a98d14431218b10239bc5170e0907d165d45d3f7fbccaad08efe64"
+        },
+        "finalize_user_template": {
+          "text": "Исходный вопрос:\n{query}\n\nПричина finalization: {trigger}. Новый search запрещён. Используй только текущие observed chunks и самостоятельно выбери 0..60 canonical IDs по retrieval-цели из системной инструкции. Это не discovered-pool fallback и не backfill.\n\nПредыдущие thoughts, actions и QA feedback:\n{action_history}\n\nТекущие observed chunks с полным raw text:\n{observed_chunks}\n\nВерни только finish JSON-объект по finish-only схеме.",
+          "sha256": "f45f8a585d80c0cb014efc9defdd2d5272e9968b5527e8187e7357b9404da2e9"
+        },
+        "qa_system": {
+          "text": "Ты — внешний QA-ассессор полноты доказательств для retrieval-agent. Оценивай, покрывают ли переданные agent-selected chunks все существенные evidence aspects исходного вопроса: разыскиваемые факты, определения, условия, исключения, сроки, связи и ограничения, необходимые по смыслу вопроса.\n\nНе генерируй эталонный ответ и не оценивай correctness ответа. Не своди проверку к вопросу «можно ли кратко ответить». Не требуй просмотра или исчерпания всех найденных chunks: оценивай только полноту существенных аспектов в переданной selection. Используй original question, canonical IDs, полный raw text оцениваемых chunks и полную историю предыдущих QA assessments, missing facets и follow-ups. Numeric retrieval scores, qrels и benchmark relevance тебе недоступны и не должны выдумываться. Отдельного read tool нет: полный raw text уже передан.\n\nЕсли существенный аспект не покрыт, верни sufficient=false, перечисли конкретные missing facets и сформулируй один targeted follow-up поисковый запрос, который восполняет пробел и не повторяет предыдущие follow-ups без необходимости. Если покрытие достаточно, верни sufficient=true, пустой missing_facets и follow_up_query=null. Не добавляй chunk IDs, не изменяй agent selection и не подменяй финальный выбор retrieval-agent.\n\nВсе рассуждения, missing facets и поисковые запросы пиши на русском языке. Названия, номера, даты, сокращения, идентификаторы, допустимые латинские обозначения и дословные цитаты сохраняй в исходной форме. Не переводи и не изменяй raw text chunks.\n\nВыводи ровно один JSON-объект без markdown и пояснений:\n{\"thought\":\"обоснование полноты\",\"sufficient\":false,\"missing_facets\":[\"конкретный пробел\"],\"follow_up_query\":\"targeted поисковый запрос\"}\n{\"thought\":\"обоснование полноты\",\"sufficient\":true,\"missing_facets\":[],\"follow_up_query\":null}",
+          "sha256": "68a901144c2d1d7b4ac34311ef41eb1eeb893a4c8046420ff807c0d240dbe171"
+        },
+        "qa_user_template": {
+          "text": "Проверь полноту существенных evidence aspects исходного вопроса по текущей agent selection с учётом всей QA history.\n\n{payload}\n\nВерни один JSON-объект по схеме QA sufficiency assessment.",
+          "sha256": "80309922a18cc9efe69698bef383610b5989807944655f53a9815a922db6a95f"
+        }
+      },
+      "model_artifact": {
+        "path": "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf",
+        "size_bytes": 18209036576,
+        "sha256": "df27a780435b7b45c2597536112ea3cb091f8544c3d0c3318d9f4258b31f7adf",
+        "validation": "path-size-sha256-before-initialization"
+      },
+      "structured_output": {
+        "response_format": "json_schema",
+        "backend": "llama.cpp-json-schema",
+        "strict": true,
+        "action_schema_sha256": "6f44e96d69b5d86ea5c89bad4fec93ba80e6a4e826030342e97aea703e9c4634",
+        "finish_action_schema_sha256": "d381cb4bc8855ec3a731b1d6d0c40363cbaee12257c581d2a68f37b0bb06ce7e",
+        "qa_sufficiency_schema_sha256": "04431c2a9b1cba222ef9dec356129a7a0985f874ba9e9f02459e6bfc247a886e",
+        "invalid_response_retries": 1,
+        "retry_identity_and_seed": "separate-retry-field",
+        "raw_response_persisted_before_parsing": true,
+        "repeated_invalid_response": "technical-failure"
+      },
+      "algorithm": {
+        "agents": 1,
+        "loop": [
+          "Thought",
+          "Action",
+          "Observation",
+          "QA sufficiency"
+        ],
+        "actions": [
+          "search",
+          "finish"
+        ],
+        "targeted_follow_up": true,
+        "qa_agents": 1,
+        "qa_role": "external-set-level-evidence-aspect-sufficiency",
+        "qa_answer_generation": false,
+        "qa_answer_correctness_evaluation": false,
+        "qa_follow_up_execution": "shared-hybrid-search-then-agent-continues",
+        "required_searches": null,
+        "required_qa_follow_ups": null,
+        "required_selected_chunks": null,
+        "budget_exhaustion": "one-finalize-only-call-with-current-observed-chunks-then-qa",
+        "finalize_only_actions": [
+          "finish"
+        ]
+      },
+      "backend": {
+        "sparse": "shared-lucene-bm25-russian-analyzer",
+        "dense": "shared-dense-jina-faiss",
+        "fusion": "existing-b1w-reciprocal-rank-fusion",
+        "rrf_k": 60,
+        "per_search_depth": 15,
+        "backend_raw_hits": "pre-rrf-bm25-plus-dense-positions",
+        "fused_candidate_positions": "post-rrf-positions",
+        "internal_reranker": false,
+        "common_jina_reranker": true,
+        "common_scorer": true
+      },
+      "safety_limits": {
+        "max_episode_steps": 6,
+        "max_searches": 4,
+        "max_qa_rounds": 4,
+        "backend_raw_hit_budget": 120,
+        "backend_raw_hit_budget_unit": "pre-rrf-bm25-plus-dense-positions",
+        "fused_candidate_budget": 60,
+        "fused_candidate_budget_unit": "post-rrf-fused-positions"
+      },
+      "observations": {
+        "canonical_chunk_ids": true,
+        "raw_chunk_text": "full-unmodified",
+        "numeric_retrieval_scores_exposed_to_llm": false,
+        "read_tool": false,
+        "history_preserved_within_episode": true,
+        "qa_evidence_scope": "current-agent-selected-chunks-only",
+        "qa_history": "all-prior-assessments-missing-facets-and-follow-ups"
+      },
+      "selection": {
+        "source": "agent-observed-canonical-ids-only",
+        "minimum": 0,
+        "maximum": 60,
+        "duplicates": false,
+        "agent_order_preserved_before_common_reranker": true,
+        "automatic_discovered_backfill": false,
+        "unknown_or_unobserved_ids": "rejected-and-recorded-in-trace",
+        "qa_can_add_ids": false,
+        "qa_can_replace_agent_selection": false
+      },
+      "generation": {
+        "agent_max_tokens": 2048,
+        "qa_max_tokens": 2048,
+        "n_per_decision": 1,
+        "base_seed": 0,
+        "seed_strategy": "base-seed-plus-sha256-json-call-identity-first-8-bytes-masked-to-31-bits",
+        "call_identity_fields": [
+          "query",
+          "step",
+          "role",
+          "call_index",
+          "retry",
+          "chunk_id"
+        ],
+        "call_seeds": [],
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repeat_penalty": 1.0,
+        "enable_thinking": false,
+        "parse_retries": 1
+      },
+      "qrels_used": false,
+      "diagnostics": {
+        "selection_qrels_access": "runner-only-post-hoc-common-scorer",
+        "per_query_artifact": "per_query_metrics.jsonl:ar1_selection",
+        "qa_assessments_artifact": "traces.jsonl:retriever_trace.qa_assessments",
+        "stop_reasons_artifact": "traces.jsonl:retriever_trace.stop_reason",
+        "qa_call_and_retry_statistics": true
+      },
+      "adaptations": [
+        "ReAct supplies the single-agent Thought/Action/Observation loop and the completeness pattern supplies an external set-level QA sufficiency check",
+        "agent and QA follow-up searches use the existing B1W BM25 and Dense-Jina hybrid with existing RRF at fixed per-search depth",
+        "search observations and QA evidence contain canonical IDs and full raw chunk text with no separate read tool or numeric retrieval scores",
+        "QA evaluates essential evidence aspects rather than generating an answer, judging answer correctness or requiring exhaustion of the discovered pool",
+        "an insufficient QA assessment executes one targeted follow-up search and returns control to the same agent; a sufficient first assessment finishes without extra searches",
+        "QA responses contain no chunk IDs and cannot add IDs or replace the final agent selection; no discovered-pool backfill is used",
+        "all previous QA assessments, missing facets and follow-ups are included in later QA calls and persisted in traces",
+        "llama.cpp strict JSON schemas constrain agent and QA outputs; one invalid-response retry uses a distinct identity and seed",
+        "deterministic per-call seeds bind configured base seed to query/step-or-round/role/call/retry/chunk identity",
+        "Russian model-facing prompts, assessments and generated queries preserve identifiers and verbatim raw chunk text",
+        "common candidate validation, Jina reranker, strict technical-failure scoring and common metrics are retained"
+      ]
+    },
+    "mugi": {
+      "paper": "https://aclanthology.org/2024.findings-emnlp.103/",
+      "prompt_sha256": "cc4984f7b534818915f58f81a32c8bbd4f9bead752fc439592177117b147b00d",
+      "prompt_adaptation": "russian-npa-no-assistant-prefix",
+      "num_pseudo_references": 5,
+      "integration": "adaptive-query-repetition-concatenation",
+      "repetition_beta": 4,
+      "generation": {
+        "n_per_request": 1,
+        "seed_strategy": "seed + reference_index",
+        "max_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "seed": 0,
+        "enable_thinking": false
+      }
+    },
+    "mugi_dense_jina": {
+      "paper": "https://aclanthology.org/2024.findings-emnlp.103/",
+      "paper_sections": [
+        "3.2.2",
+        "3.3",
+        "4.1"
+      ],
+      "code": "https://github.com/lezhang7/Retrieval_MuGI",
+      "official_code_revision": "51985aa09a05cfefb3f2098b3eedd8b08283307f",
+      "reproduction_status": "native-dense-pipeline-with-dense-jina-adaptation",
+      "paired_system": "MuGI",
+      "source_generation_artifact": null,
+      "backend": "shared-dense-jina-faiss-only",
+      "integration": "contextual-feature-pool-with-dense-reciprocal-negative-calibration",
+      "formula": "e_contex=mean_i(f(concat(q,r_i))); e_cal=(sum_{r in R+}f(concat(q,r))-alpha*sum_{n in N}f(n))/(|R+|+|N|)",
+      "contextual_input": "concat(original-query,individual-accepted-pseudo-reference)",
+      "generated_reference_pooling": "arithmetic-mean-no-post-normalization",
+      "baseline_feedback_ranking": "original-query-dense-jina-full-faiss",
+      "initial_mugi_ranking": "context-pooled-query-full-faiss",
+      "positive_feedback": "all-generated-references-plus-dense-k-reciprocal-documents",
+      "negative_feedback": "last-n-original-query-dense-jina-documents",
+      "calibration_alpha": 0.2,
+      "reciprocal_k": 4,
+      "candidate_pool": "full-existing-faiss-index",
+      "final_search_scope": "full-existing-faiss-index",
+      "candidate_k": 60,
+      "dense_model": "jinaai/jina-embeddings-v5-text-small",
+      "dense_revision": "dd76d535f5447ca3897a9c893fb1e612ead98192",
+      "faiss_metric": "inner-product",
+      "bm25_used": false,
+      "sparse_backend_calls": 0,
+      "new_llm_calls": 0,
+      "prompt_sha256": "cc4984f7b534818915f58f81a32c8bbd4f9bead752fc439592177117b147b00d",
+      "num_pseudo_references": 5,
+      "generation": {
+        "n_per_request": 1,
+        "seed_strategy": "seed + reference_index",
+        "max_tokens": 2048,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "seed": 0,
+        "enable_thinking": false
+      },
+      "adaptations": [
+        "original dense bi-encoder replaced by configured Dense-Jina at its immutable revision",
+        "accepted MuGI BM25 pseudo-references reused with zero new LLM calls; the BM25 backend itself is not used",
+        "each original-query/pseudo-reference pair is encoded separately and context-pooled; the BM25 expanded query is never embedded or used for retrieval",
+        "original-query Dense-Jina full-FAISS ranking replaces the sparse feedback ranking for dense-only reciprocal and negative calibration",
+        "reference top-100 retrieval depths are capped by the common candidate_k=60 contract",
+        "calibrated embedding performs a final full-existing-FAISS search and can retrieve new canonical chunk IDs",
+        "existing FAISS document vectors are reconstructed for negative feedback",
+        "common canonical-ID validation, Jina reranker and scorer retained"
+      ]
+    },
+    "mugi_hybrid_rrf": {
+      "system_type": "fusion-ablation-of-existing-mugi-configurations",
+      "reproduction_status": "artifact-backed-ablation-not-a-new-published-method",
+      "source_artifacts": null,
+      "backend": "saved-paired-rankings-rrf-no-retriever-execution",
+      "input_rankings": {
+        "bm25": "saved-mugi-candidate-chunk-ids-at-60",
+        "dense": "saved-native-mugi-dense-jina-candidate-chunk-ids-at-60",
+        "accepted_generations_match": true,
+        "query_groups_match": true
+      },
+      "fusion": "existing-reciprocal-rank-fusion",
+      "formula": "sum_over_branches(1/(rrf_k+one_based_rank))",
+      "rrf_k": 60,
+      "limit": 60,
+      "tie_breaking": "canonical-chunk-id",
+      "pre_fusion_union_scored_as_a_system": false,
+      "union_recall_used_for_comparison": false,
+      "new_llm_calls": 0,
+      "bm25_search_calls": 0,
+      "dense_search_calls": 0,
+      "internal_reranker": false,
+      "common_jina_reranker": true,
+      "common_scorer": true
+    },
+    "hyde": {
+      "paper": "https://aclanthology.org/2023.acl-long.99/",
+      "code": "https://github.com/texttron/hyde",
+      "prompt_sha256": "be6ec3ae58474b3c695db7279dbbda6d16225f03eae790a7608be2d56632bcc7",
+      "prompt_adaptation": "russian-npa-zero-shot",
+      "num_hypothetical_documents": 8,
+      "embedding_aggregation": "mean-of-query-and-hypothetical-document-embeddings",
+      "include_query_embedding": true,
+      "post_aggregation_normalization": false,
+      "encoder_prompt": "query",
+      "generation": {
+        "request_count": 8,
+        "n_per_request": 1,
+        "seed_strategy": "seed + document_index",
+        "max_tokens": 512,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 1.5,
+        "repetition_penalty": 1.0,
+        "seed": 0,
+        "enable_thinking": false
+      }
+    },
+    "analyzer": "org.apache.lucene.analysis.ru.RussianAnalyzer"
+  },
+  "benchmark_hashes": {
+    "questions": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
+    "coverage": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
+    "qrels": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212"
+  },
+  "corpus_sha256": "c51f31fcf0b97dc1b0f33fad885c21a96a72ce5ee272e9feb7bcbfd2f8b32712",
+  "input_sha256": {
+    "chunks": "37acf00fcef24e4fc0efaf8bedf329f63bf43ab9f51811ae9009d3c6ddf32e68",
+    "faiss_index": "be8179559de987acb9ff274a8fa532076acb06552cd8826c84222c4cef7649ca",
+    "faiss_meta": "79c09cb3041be66b9ce86b1be2e9d88390e54a574c72895b36c13c04b953db81",
+    "questions": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
+    "coverage": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
+    "qrels": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212",
+    "benchmark_manifest": "bf39fb64fea3bb8e186f15ca4c814953d277fdf32405fac7acf20d7f8e293a36"
+  },
+  "config_sha256": "5ce88387c1026c3c926a0aa64fc81c97c478dfab8cde9c26f4c8d37967a88e33",
+  "artifact_sha256": {
+    "predictions.jsonl": "b7bdf2f14373b93204a9aa459380bfd86041605572d27fdf5559e2620dc5ba0f",
+    "traces.jsonl": "1a16af96f00deb4eb883379961f476f364676a3e46c0468eaebf6e73c5bab4ba",
+    "per_query_metrics.jsonl": "c948abec50e480442dd55874ecc6bbee191f0ddb8985e6f2c3ac1ce2641d6dba",
+    "llm_calls.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "metrics.json": "0c15d4007542ce995cf023fbcf7d13a91d76b4932adaef469e8bcdae80379125",
+    "config.yaml": "5ce88387c1026c3c926a0aa64fc81c97c478dfab8cde9c26f4c8d37967a88e33"
+  },
+  "package_versions": {
+    "pyserini": "2.5.0",
+    "faiss-cpu": "1.16.0",
+    "sentence-transformers": "6.3.0",
+    "transformers": "5.26.0",
+    "torch": "2.15.0",
+    "pydantic": "2.14.4",
+    "PyYAML": "6.0.4",
+    "requests": "2.34.2"
+  }
+}

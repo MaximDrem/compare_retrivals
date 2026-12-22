@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "comparison": "MuGI-Hybrid-RRF versus MuGI-Dense-Jina by Final_Recall@60",
+  "paired_smoke30": {
+    "MuGI-Hybrid-RRF": 0.9055555555555556,
+    "MuGI-Dense-Jina": 0.9166666666666666,
+    "hybrid_minus_dense": -0.0111111111111111
+  },
+  "integrated_smoke32": {
+    "MuGI-Hybrid-RRF": 0.9036458333333334,
+    "MuGI-Dense-Jina": 0.9140625,
+    "hybrid_minus_dense": -0.0104166666666666
+  },
+  "legacy_full544": {
+    "MuGI-Hybrid-RRF": 0.9026639775309852,
+    "MuGI-Dense-Jina": 0.8699331768292683,
+    "hybrid_minus_dense": 0.0327308007017169,
+    "holm_adjusted_p": 0.0006999300069993001
+  },
+  "additional_smoke_to_full_changes": {
+    "HyDE": {
+      "smoke32": 0.8932291666666666,
+      "legacy_full544": 0.8345675775311938
+    },
+    "MuGI-Dense-Jina": {
+      "smoke32": 0.9140625,
+      "legacy_full544": 0.8699331768292683
+    },
+    "B1W": {
+      "smoke32": 0.8723958333333334,
+      "legacy_full544": 0.8613576699346405
+    },
+    "Dense-Jina": {
+      "smoke32": 0.8411458333333334,
+      "legacy_full544": 0.8499781195121952
+    }
+  },
+  "conclusion": "Hybrid lost to MuGI-Dense on both development smokes but significantly outperformed it in candidate coverage on the restored full benchmark. Early-ranking differences on full remain nonsignificant. Smoke overestimated HyDE and MuGI-Dense and must not be used for system selection."
+}

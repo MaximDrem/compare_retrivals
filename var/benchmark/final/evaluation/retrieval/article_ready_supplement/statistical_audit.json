@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "independent_recalculation": {
+    "within_seed_effects": true,
+    "seed_averaged_within_query_group_before_inference": true,
+    "independent_unit": "query group",
+    "query_groups": 544,
+    "stochastic_seeds": [
+      0,
+      1,
+      2
+    ],
+    "seeds_do_not_inflate_sample_size": true,
+    "bootstrap_resamples": 10000,
+    "bootstrap_unit": "query groups sampled with replacement",
+    "bootstrap_interval": "2.5th/97.5th percentile 95% CI",
+    "permutations": 10000,
+    "permutation_test": "two-sided sign-flip over seed-averaged query effects with plus-one correction",
+    "raw_and_holm_p_saved": true,
+    "holm_family": "seven predefined comparisons separately for each of four metrics",
+    "maximum_absolute_errors": {
+      "per_seed_and_query_effects": 0.0,
+      "bootstrap_ci": 0.0,
+      "raw_permutation_p": 0.0,
+      "holm_adjusted_p": 0.0
+    }
+  },
+  "confirmatory": {
+    "comparison_count": 7,
+    "comparisons": [
+      "dense_integration_query2doc",
+      "dense_integration_mugi",
+      "dense_integration_csqe",
+      "hybrid_vs_mugi_dense",
+      "hybrid_vs_b1w",
+      "mugi_dense_vs_b1w",
+      "adore_vs_b1w"
+    ],
+    "primary_metric": "Final_Recall@60"
+  },
+  "exploratory": [
+    "RRF k sensitivity grid",
+    "smoke/full contrasts",
+    "pre/post-reranker analysis",
+    "strict ADORE seed0 sensitivity outside the primary seven-comparison Holm family",
+    "supplementary 36-pair raw same-seed aggregate"
+  ],
+  "exploratory_smoke_full_numerical_discrepancies": {
+    "note": "The existing exploratory smoke_full_comparison.json differs from full_metrics.json below 5e-9 for both Hybrid and MuGI-Dense. The source file is unchanged; primary tables use full_metrics.json. Differences above 1e-8 fail the audit.",
+    "items": [
+      {
+        "system": "MuGI-Hybrid-RRF",
+        "smoke_full_artifact": 0.9026639775309852,
+        "full_metrics": 0.9026639822595706,
+        "difference": -4.72858541211707e-09,
+        "same_at_four_decimal_places": true
+      },
+      {
+        "system": "MuGI-Dense-Jina",
+        "smoke_full_artifact": 0.8699331768292683,
+        "full_metrics": 0.8699331816059757,
+        "difference": -4.776707362985633e-09,
+        "same_at_four_decimal_places": true
+      }
+    ]
+  },
+  "supplementary_36_pair": {
+    "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/legacy544_stochastic_aggregate/paired_per_query_comparisons.jsonl",
+    "rows": 58752,
+    "unique_pairs": 36,
+    "contains_only_raw_same_seed_differences": true,
+    "used_for_confirmatory_claims": false
+  },
+  "synthetic_reference_test": "tests/test_paired_statistics.py::test_seed_averaging_differs_from_seed_query_pseudoreplication",
+  "source_artifacts": {
+    "paired_statistics.json": {
+      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/paired_statistics.json",
+      "sha256": "7d537961c1f3593ec68d8b01bc252113cf8e6c1caf94976723ae4884d1793b6d",
+      "size_bytes": 26257
+    },
+    "statistics_input.jsonl": {
+      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/statistics_input.jsonl",
+      "sha256": "0511f0837d780d97b8f35dcd5e1733043a54983a9b0d72a8869d34d8fd3eaf2b",
+      "size_bytes": 7373351
+    },
+    "paired_per_seed.jsonl": {
+      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/paired_per_seed.jsonl",
+      "sha256": "43d2f008abbbf085ce5eadada7b0b1a7532bc6c4de75952dabd55a22b5e3203a",
+      "size_bytes": 15332262
+    },
+    "query_effects.jsonl": {
+      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/query_effects.jsonl",
+      "sha256": "2f79acee290889a03674d202f38d87e889643ec7216436011d0b26f9313030aa",
+      "size_bytes": 5364952
+    }
+  }
+}

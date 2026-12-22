@@ -1,0 +1,894 @@
+{
+  "schema_version": 1,
+  "captured_before_derived_analysis": true,
+  "git_commit": "187fb9a63e0a33b43da897ecc7580b27021c2c6c",
+  "primary_protocol": "544 answerable legacy punctuation-stripped query groups; stochastic base seeds 0/1/2",
+  "analysis_type": "offline rescoring and diagnostics of saved artifacts; not a new independent experiment",
+  "new_llm_calls": 0,
+  "new_full_retrieval_runs": 0,
+  "new_adore_runs": 0,
+  "input_sha256": {
+    "questions": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
+    "coverage": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
+    "qrels": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212",
+    "evidence": "7a9c6704e6e39428c15f2e36e68adfb9efe4b1c7c1bfc1834f44dcaef26f874f"
+  },
+  "benchmark_manifest_sha256": "bf39fb64fea3bb8e186f15ca4c814953d277fdf32405fac7acf20d7f8e293a36",
+  "protected_files": [
+    {
+      "path": "configs/retrieval_eval.yaml",
+      "sha256": "240f1c4e94209a12b495f77349b241873c0c1e0fab2cb9a8279ebf590df2f133",
+      "size_bytes": 4984
+    },
+    {
+      "path": "src/common/chunk_store.py",
+      "sha256": "b48758de96ffa93e42b1cc99dfadb7cad3b15ae0f4c3f3d60130417b0d0b66d2",
+      "size_bytes": 1693
+    },
+    {
+      "path": "src/common/models.py",
+      "sha256": "bc82168865fe66e4eb2f99e052d3a72842fcebee1e6198b5d9441500cd94c47b",
+      "size_bytes": 285
+    },
+    {
+      "path": "src/indexing/chunker.py",
+      "sha256": "216c8788f8bce3ebda38b3d659bbbab3a3576379f059f0e738547309ecc2f2f6",
+      "size_bytes": 12509
+    },
+    {
+      "path": "src/indexing/faiss_indexer.py",
+      "sha256": "2d83e103d604d7664281600646a006abc0e0dcf9f998a384be81e20734288641",
+      "size_bytes": 3911
+    },
+    {
+      "path": "src/retrieval_eval/article_supplement.py",
+      "sha256": "2c28885e3f21399c2e3953bd54174bf2fae35881bc841d5a7466d6560c74f6a2",
+      "size_bytes": 78769
+    },
+    {
+      "path": "src/retrieval_eval/article_supplement_report.py",
+      "sha256": "3440e1090f5c9db887be199cc4884eba8ff13857b85e83975b13dfdd87ac11b5",
+      "size_bytes": 54606
+    },
+    {
+      "path": "src/retrieval_eval/dataset.py",
+      "sha256": "da3a6b0bb953c96ac5f47ab745006f45860a654b73b7dd17cda81a21fea29092",
+      "size_bytes": 4359
+    },
+    {
+      "path": "src/retrieval_eval/legacy_grouping.py",
+      "sha256": "e1594ecafb91c2c188888976c92615cc3f575ea28564c76de719a702163675c0",
+      "size_bytes": 10194
+    },
+    {
+      "path": "src/retrieval_eval/metrics.py",
+      "sha256": "34ffcb0bfd683d40812c65ca553e27283fe796d75ab0a675025c4150be75d787",
+      "size_bytes": 1647
+    },
+    {
+      "path": "src/retrieval_eval/paired_statistics.py",
+      "sha256": "c3017f46be53e2345165e9159357c44d13a074a99a4fbc7abb6894e5d8bc968d",
+      "size_bytes": 10635
+    },
+    {
+      "path": "src/retrieval_eval/reranker.py",
+      "sha256": "7bb689c18ba2b4ac4bd56abb164cf8fb6a67bd443a6caca379744b2a2ce6826b",
+      "size_bytes": 2192
+    },
+    {
+      "path": "src/retrieval_eval/runner.py",
+      "sha256": "5125a635da6589d985ec6a3023c5953d346a09f2203e263b31ca27ff62182ae9",
+      "size_bytes": 76625
+    },
+    {
+      "path": "src/retrieval_eval/seed_aggregate.py",
+      "sha256": "4ba4299952456522c86f16001ee93d10e3ae802faacea3664e413a6ee471ecad",
+      "size_bytes": 7026
+    },
+    {
+      "path": "src/retrieval_eval/systems.py",
+      "sha256": "b29feee95ec7f4e04ba5e610b82ba3e46e021b81bafb37959506fedb159b2eee",
+      "size_bytes": 48867
+    },
+    {
+      "path": "var/benchmark/final/coverage.jsonl",
+      "sha256": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
+      "size_bytes": 771304
+    },
+    {
+      "path": "var/benchmark/final/evidence.jsonl",
+      "sha256": "7a9c6704e6e39428c15f2e36e68adfb9efe4b1c7c1bfc1834f44dcaef26f874f",
+      "size_bytes": 1517847
+    },
+    {
+      "path": "var/benchmark/final/manifest.json",
+      "sha256": "bf39fb64fea3bb8e186f15ca4c814953d277fdf32405fac7acf20d7f8e293a36",
+      "size_bytes": 2347
+    },
+    {
+      "path": "var/benchmark/final/qrels.jsonl",
+      "sha256": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212",
+      "size_bytes": 346033
+    },
+    {
+      "path": "var/benchmark/final/questions.jsonl",
+      "sha256": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
+      "size_bytes": 140431
+    },
+    {
+      "path": "var/benchmark/final/unresolved.jsonl",
+      "sha256": "07ff328d358378620cb8d2524c777f0f5fe105a207dc4027fc26a8d52f9960c7",
+      "size_bytes": 49999
+    },
+    {
+      "path": "var/benchmark/final/validation.json",
+      "sha256": "fd7b88d8770cffc9a895e3d417e82524ee6531ba92fa740b560c5ed477f38758",
+      "size_bytes": 453
+    },
+    {
+      "path": "var/data/bm25_index.pkl",
+      "sha256": "aefaf827344f956bcbf18e17ba3b063fd0b328881aa5300dbc040fa8aee1f257",
+      "size_bytes": 17633366
+    },
+    {
+      "path": "var/data/chunks.pkl",
+      "sha256": "37acf00fcef24e4fc0efaf8bedf329f63bf43ab9f51811ae9009d3c6ddf32e68",
+      "size_bytes": 14327238
+    },
+    {
+      "path": "var/data/faiss_index",
+      "sha256": "be8179559de987acb9ff274a8fa532076acb06552cd8826c84222c4cef7649ca",
+      "size_bytes": 21950509
+    },
+    {
+      "path": "var/data/faiss_index.meta.json",
+      "sha256": "79c09cb3041be66b9ce86b1be2e9d88390e54a574c72895b36c13c04b953db81",
+      "size_bytes": 86
+    },
+    {
+      "path": "var/data/lucene_russian/_0.fdm",
+      "sha256": "32c8c1be45e87d409d1ca74b30db5b7f7edca801d8fc3cc34b3575b438a51d9d",
+      "size_bytes": 158
+    },
+    {
+      "path": "var/data/lucene_russian/_0.fdt",
+      "sha256": "326bc68376bbcf8f6fdcf8d863d5018a99a1fa7e6a2b119ed6ad981b6a7e6e14",
+      "size_bytes": 44539
+    },
+    {
+      "path": "var/data/lucene_russian/_0.fdx",
+      "sha256": "2030322954a2125e4dfef21213a25628c00f4501f1f04828975685f49678a19e",
+      "size_bytes": 100
+    },
+    {
+      "path": "var/data/lucene_russian/_0.fnm",
+      "sha256": "c34a3706cf82b711307960039980bc2ed78318683111c86504b9c788f0030b4c",
+      "size_bytes": 326
+    },
+    {
+      "path": "var/data/lucene_russian/_0.nvd",
+      "sha256": "5b88d608aa5edf23f6e97e9dd874ebc5f7ca26142965da9c364e473ebb5d10a9",
+      "size_bytes": 5418
+    },
+    {
+      "path": "var/data/lucene_russian/_0.nvm",
+      "sha256": "f9ed1640beeb6f94f80bb574f4b4d4f0a55a469f6f9517c8ff54afa0a3fa0658",
+      "size_bytes": 103
+    },
+    {
+      "path": "var/data/lucene_russian/_0.si",
+      "sha256": "733edb4859b2dcb17c5adabfa03344e73d91aa648265a1edb918e0cda832b255",
+      "size_bytes": 512
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene104_0.doc",
+      "sha256": "3e3cd06fcd1c589df3a8859757f36dba884d0b339ff185bfe376e26a4a920ee7",
+      "size_bytes": 511333
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene104_0.psm",
+      "sha256": "3232b16def4f12e0c1e53d78d6a5a8b1a9bf633491b8612276a04de0ffb3ab34",
+      "size_bytes": 104
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene104_0.tim",
+      "sha256": "60bd0da3b6be25521b74ff466cd8b001b64010f675285a8ed5f485f3570c23a1",
+      "size_bytes": 160999
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene104_0.tip",
+      "sha256": "b790f81d937a7ebf0e5edf943cb0852203de1afe74efb3708b9e70ad6d941ad9",
+      "size_bytes": 14290
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene104_0.tmd",
+      "sha256": "da0890976acff7c265c34a8e32a2ff5abb427a1766fc363adf5810ecf2b2db39",
+      "size_bytes": 441
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene90_0.dvd",
+      "sha256": "249a761893bdbf4019cc3683b80aea4b27931145aff6147f53b62ba84571ad67",
+      "size_bytes": 671554
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene90_0.dvm",
+      "sha256": "d428276ad91ac56d59fe3898c2d1315a013913d111f5a50d0e55dfe712932cd7",
+      "size_bytes": 171
+    },
+    {
+      "path": "var/data/lucene_russian/_0_Lucene90_0.dvs",
+      "sha256": "8ff0e7652f4d8f10b8415d1c40c9589b14ab0eb3be62c18fbf04a0f47704f5e7",
+      "size_bytes": 78
+    },
+    {
+      "path": "var/data/lucene_russian/retrieval_eval.json",
+      "sha256": "fb67f6089d14e1de8f2962b99fa5f012cf7f527f129901dfbeab6311d38e902b",
+      "size_bytes": 199
+    },
+    {
+      "path": "var/data/lucene_russian/segments_1",
+      "sha256": "7b2c2b2e22fe5d982886732705d88f4b16d73e8d091b490b0be52c9c39142444",
+      "size_bytes": 155
+    },
+    {
+      "path": "var/data/lucene_russian/write.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    {
+      "path": "var/data/validation.json",
+      "sha256": "a9cf215c039b88cc012c6ea24fbec578dc812de9e6f1fcc4cb632344dc7e2d65",
+      "size_bytes": 649
+    },
+    {
+      "path": "var/markdown_output_clean/Бюджетный кодекс Российской Федерации от 31.07.1998 N145 (ред. 28.12.2025).md",
+      "sha256": "3ed3830c85c09bb87cb781b19dca6e766c5d0aea9bdbedd4882e0b49443a653b",
+      "size_bytes": 2815152
+    },
+    {
+      "path": "var/markdown_output_clean/Временный Регламент обработки инцедентов от 25.12.2024.md",
+      "sha256": "ab54bdaf334ed0bfdfb46f0c72761eb7c93748b572abd88c0de97b58a4efdf6f",
+      "size_bytes": 105634
+    },
+    {
+      "path": "var/markdown_output_clean/Временный_порядок_управления_и_мониторинга_Единого_плана_утв_ДГ (1).md",
+      "sha256": "39e106d5afa3415f6152e7d8e6190e2cc9e9e57257c3a6d1202334b820402a1e",
+      "size_bytes": 135088
+    },
+    {
+      "path": "var/markdown_output_clean/ГОСТ_Р_71136_2023 Национальный стандарт методики расчета показателя.md",
+      "sha256": "d6dad02d4c593f3a80b39611b802b7a8883795e6b2d80fb9cf76d959a08decec",
+      "size_bytes": 179027
+    },
+    {
+      "path": "var/markdown_output_clean/Глоссарий.md",
+      "sha256": "773402987998cd1f525ef6bc187800248db0a4101e5590f6b246dcbb05eb6f35",
+      "size_bytes": 58058
+    },
+    {
+      "path": "var/markdown_output_clean/ЕМР (ред. от 02.06.2025).md",
+      "sha256": "6ea43349700c10701f69582bc1cdc5c54db1bd0e7863e1554d29d24b79bfc351",
+      "size_bytes": 23021
+    },
+    {
+      "path": "var/markdown_output_clean/Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md",
+      "sha256": "f9e9cf6bdc6a5ead2cf94c303c7b0b678690cf9e693abb752111facca35de047",
+      "size_bytes": 837520
+    },
+    {
+      "path": "var/markdown_output_clean/МР УД от 31.05.2025.md",
+      "sha256": "25e5789e1a691ffa39032316e4834a4f27fee5a3b818197a2c8e2f677d30f110",
+      "size_bytes": 265548
+    },
+    {
+      "path": "var/markdown_output_clean/МР по оценке эффективности ВПО от 19.08.2024.md",
+      "sha256": "e0ff370a8055a723e0a824004e4430bbe0e81d2a58041bd74451fd950d0730bc",
+      "size_bytes": 53869
+    },
+    {
+      "path": "var/markdown_output_clean/МР по оценке эффективности РПО от 19.08.2024.md",
+      "sha256": "6cb769b63a267cbe3f06dd26448116bce3c835a051595511e31ae6140b4d0afd",
+      "size_bytes": 51847
+    },
+    {
+      "path": "var/markdown_output_clean/МР по оценке эффективности работы с рисками 30.09.2024.md",
+      "sha256": "06030a2b8b2edaff9fe293caac0eb7bc7d15db50c24182d390f49fefb4695be6",
+      "size_bytes": 51378
+    },
+    {
+      "path": "var/markdown_output_clean/МР по управлению рисками НП, ФП, ВП и РегП 19.09.2024.md",
+      "sha256": "bcdba500ce82ae153036bdd08cd5401c2cf233e5a9fa000064f7c995f3e4d3c9",
+      "size_bytes": 64500
+    },
+    {
+      "path": "var/markdown_output_clean/МР_по_разработке_и_реализации_ГП_субъектов_РФ_и_муниципальных_программ (1).md",
+      "sha256": "4d43d3ad4e880988be88be6b173564992e17f650472e644d4ef09911b6b51227",
+      "size_bytes": 159095
+    },
+    {
+      "path": "var/markdown_output_clean/МЭР № 500 23.03.2025.md",
+      "sha256": "a00705ae15bb6f17238f3164687c5d4776b60d52fb1d0dac5d0760edc70578cd",
+      "size_bytes": 471176
+    },
+    {
+      "path": "var/markdown_output_clean/Методические рекомендации по организации ВПО и РПО от 27.09.2022.md",
+      "sha256": "f75919c6539dfc07c3cb68872775f6609c8ddb6ac76186c0493a9a0ae5828798",
+      "size_bytes": 26764
+    },
+    {
+      "path": "var/markdown_output_clean/ПП РФ от 15.05.2023 N 752 (ред. от 29.04.2025).md",
+      "sha256": "ffda36c37dd2a20a025fa2914ce0f1fdc744cb566f53cc31fa93bae2b066de0f",
+      "size_bytes": 47401
+    },
+    {
+      "path": "var/markdown_output_clean/Перечень структурированной части характеристики мероприятий (результатов) (ред. 19.12.2023).md",
+      "sha256": "50d634bd391aea3a1a1c083bd453f94e58f1efc742df8ec9adcb76b1580f82d2",
+      "size_bytes": 34999
+    },
+    {
+      "path": "var/markdown_output_clean/Порядок подготовки, проведения, принятия решений и контроля исполнения решений ПС и НП.md",
+      "sha256": "024f4830f91d8d9e2ac5e57d3895368b6008f9384a879b2a7f5e69e45016fa78",
+      "size_bytes": 21625
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 05.12.2025 N1990.md",
+      "sha256": "295896077948aef709eb3b402137329c507b63eac8eab74c0719695b56b3db8d",
+      "size_bytes": 188611
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 06.10.2025 N 1552 (ред. от 05.12.2025).md",
+      "sha256": "8172488445703133956a8524d663721c34d517614e8d0a3c4cd1ac1dce17239b",
+      "size_bytes": 275679
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 06.11.2025 № 1752.md",
+      "sha256": "79101335c7c43adf1f0b35c8550c17b4329058b25d44e831d8a2b9ed6286ac35",
+      "size_bytes": 216399
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 0702.2025 N 118.md",
+      "sha256": "ed63d422cb09d5801e8a41aa446e4c9f17e7f1341f71978c13152d14f18ff628",
+      "size_bytes": 20367
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 26.05.2021 N 786 (ред. от 02.08.2025).md",
+      "sha256": "123a1db2d7001a4958d5f32bffaea2d0fdbf2b71ad0697936859a90a490b8d67",
+      "size_bytes": 330094
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 30.09.2014 N 999 (ред. 26.12.2025).md",
+      "sha256": "2c19a5fad459a3d44b4749a791244a12c16b8fcc84c1ebb338298c8b478185ab",
+      "size_bytes": 267186
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 30.11.2023 N2050 (ред. 26.12.2025).md",
+      "sha256": "dfa068b56ebba2e6a48dfe032f01c39f50dafbc4f7a5c78129d6d330f0873acf",
+      "size_bytes": 165903
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 30_05_2024 N 702.md",
+      "sha256": "8c37c6e40d623bee395f43083ee1a69d7a88a6799b101f71cdb9739551a6cf08",
+      "size_bytes": 346749
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства РФ от 31.10.2018 № 1288 (ред. 06.11.2025).md",
+      "sha256": "123bc54b2785e5fcd592b3109a434b437e2598f8b2a2329c485a78b55a965ffd",
+      "size_bytes": 554786
+    },
+    {
+      "path": "var/markdown_output_clean/Постановление Правительства № 1093.md",
+      "sha256": "6a5165b106699e94760098cbadaed7df567f9a879d8518467b8d8da17fcdf195",
+      "size_bytes": 91482
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минстроя России от 17.03.2025 № 163пр.md",
+      "sha256": "73166f1fe3b611b2f9107d74c4a96504e5aa1c67ef7a75b91d507e3a002ff079",
+      "size_bytes": 205919
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минфина России N 48н, Минэкономразвития России N 249 от 14.04.2023.md",
+      "sha256": "1517db54bf49c51e1f902e0945a2ab157cf3794a148405a5cc4ef631716e49f8",
+      "size_bytes": 21234
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минфина России от 14.09.2023 N 145н Об утверждении общих требований к формированию плана по достижению показателей ГП РФ.docx.md",
+      "sha256": "5da4bbf497f3122b06efb9f3c2e7d11ca02ff7b5ad96ba6ace90f6cf6ca3bbd6",
+      "size_bytes": 88469
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минфина России от 14.12.2018 № 270н (1).md",
+      "sha256": "4c5fbe30098d033c710511fedf8b543510534c8811f7ff26d56dc131f4be87ef",
+      "size_bytes": 192839
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минфина России от 15.05.2025 N 54н Порядок формирования информации по декомпозированным параметрам.md",
+      "sha256": "b5aebf58f70d57241622755a2d96f30914794665693b0c4ef5c3280f14505731",
+      "size_bytes": 31817
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минфина России от 30.09.2025 N135н.md",
+      "sha256": "6d7e7ce5714e4e1fdc22ca6b58cf23b27b7e634aa74298b24cf16c40849ba9f5",
+      "size_bytes": 194042
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минэкономразвития России от 23.12.2024 N 813.md",
+      "sha256": "5b9a78d57728980d18ea1d5075d75d9481b18d5c7190a9eb146734e349ef1f98",
+      "size_bytes": 136800
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ Минэкономразвития №722 от 30.11.2021 ( ред. от 26.09.2023).md",
+      "sha256": "b6820080de1d43ae3799a0f74bea9878d720de54d5e1a5b890d7b976337fb9b8",
+      "size_bytes": 56308
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ № 364 13 июня 2024 г.md",
+      "sha256": "9dda17844843332af1a51cd4e0e17c03c312a3f26f2189791c6ab4b2fb44b502",
+      "size_bytes": 29328
+    },
+    {
+      "path": "var/markdown_output_clean/Приказ № 399 01.07.2024.md",
+      "sha256": "5ff55bf5c71920a9b946e76dde2ef8d658b93680571521169510e776781538f1",
+      "size_bytes": 27636
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение 1 (ред. 02.06.2025) (11).md",
+      "sha256": "5a4fd7e026d6766a9a3d12e7e0888277f8fffa1aff533dcd648d5b360bb8490a",
+      "size_bytes": 265884
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение 2 Порядок применения типов мероприятий (результатов), типов КТ и параметров характеристики ФП, ВП, РегП (ред. от 19.12.2023) (12).md",
+      "sha256": "29b521c03bc37f1efdd55aaf7c8fd6cae9c7508456b9f7ce40159a3593f7696d",
+      "size_bytes": 80873
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение 4_Порядок внесения изменений в национальные проекты, федеральные проекты и ведомственные проекты (ред. от 02.06.2025).md",
+      "sha256": "e07c1caf988d6c0d2a1f15830aa6f1416a3ad1fbdc43c7a2eddcb71620254123",
+      "size_bytes": 401942
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение 5_Порядок проведения мониторинга национальных проектов, федеральных проектов и ведомственных проектов (ред. от 02.06.2025).md",
+      "sha256": "8fc3097ff8a6d1734e2fc96b3fbfe5a20217850a65609978ebfe3ac3c3899235",
+      "size_bytes": 180546
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение 6 (ред. от 02.06.2025) (7).md",
+      "sha256": "c6944986c888f7d7f5a986edffe31891e1a859bc89a32fe70722900ef3fa815f",
+      "size_bytes": 61858
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение_3_Порядок_разработки_и_внесения_изменений_в_рабочие_планы ред 01.07.2022 (2).md",
+      "sha256": "74aad5c8d6d9126a3ca02952b0d208810e322bcda4d5ed910d779d502b4c69ba",
+      "size_bytes": 20019
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение_7_Порядок_организации_участия_ОМС_ред _01_07_2022.md",
+      "sha256": "b0abb552a7c0c3eb26bc4bdb8a031bf315d277a8f8b56b28b5a4803b503173db",
+      "size_bytes": 18302
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение_8_Порядок_завершения_НП,_ФП,_ВП,_РегП_и_их_отдельных параметров ред 19.12.2023 (1).md",
+      "sha256": "2a4fdc5ed1b6f4c15cc0ab2227f78cb66d1511867f1b31b5d21d65dda44a3179",
+      "size_bytes": 53539
+    },
+    {
+      "path": "var/markdown_output_clean/Приложение_9_Порядок_проведения_контрольных_мероприятий_ПО_ПРФ_ред 13.07.2023.md",
+      "sha256": "55c9a31bbe3e244a46ed24e27ff9cbdd4f384218619cfa045bed6fcd6f6378f6",
+      "size_bytes": 79123
+    },
+    {
+      "path": "var/markdown_output_clean/Приложения_3_1,_3_2_Рабочие_планы_ФП,_РегП_01_07_22 (1).md",
+      "sha256": "0817f82b4faf6ae4444ba1cb3220d686a2dda49adf537a004b72496c99369cd8",
+      "size_bytes": 36616
+    },
+    {
+      "path": "var/markdown_output_clean/Регламент СВПО от 05.03.2025.md",
+      "sha256": "094a82aeb3a1eaa2f8930837ff68a5160203d21973674ca8a160bd2a7e3e5540",
+      "size_bytes": 121227
+    },
+    {
+      "path": "var/markdown_output_clean/Регламент согласования руководителей ВПО РПО от 06.10.2023.md",
+      "sha256": "1036954d0ad01650371b095999d763faa4be0e136ecb2ee50cad6e872f01645a",
+      "size_bytes": 42013
+    },
+    {
+      "path": "var/markdown_output_clean/Регламент_QR.md",
+      "sha256": "fe872c744a15d29229907cd3e729e17890203f2623766b6b7a6a7a0421ebafdd",
+      "size_bytes": 66649
+    },
+    {
+      "path": "var/markdown_output_clean/Регламент_брендирование.md",
+      "sha256": "75efc412125208cb279e0e904d070b83ba3228395533547e8e3a008c9fa737d1",
+      "size_bytes": 69298
+    },
+    {
+      "path": "var/markdown_output_clean/Регламент_обработки_инцидентов_по_ЕП_от_31_10_2025.md",
+      "sha256": "2f88dbfd1df5411f173e62d6014b57d511900e542a45cc893a36e6f97a24c66b",
+      "size_bytes": 70442
+    },
+    {
+      "path": "var/markdown_output_clean/Стандарт Новые национальные проекты на период 2025-2030 годов (утв. от 05.06.2024 № ММ-П6-16823).md",
+      "sha256": "bc2e60aaaf3ba2a6e0b9ba131b247b9a9cc4d5fc0148c8237b0a74c22f56e19d",
+      "size_bytes": 86541
+    },
+    {
+      "path": "var/markdown_output_clean/Стандарт Новые национальные проекты на период 2025-2030 годов. Приложение.md",
+      "sha256": "b8e6ce315b0bb1d1385c7c6cbe71516299a826ceb88edaa2149f75df0cfa0d01",
+      "size_bytes": 239965
+    },
+    {
+      "path": "var/markdown_output_clean/Стандарт ПК.md",
+      "sha256": "993c0df3c9b9992ce9aada08c94ba1609ab6f5fc2fd08acffd8630a78877fc2d",
+      "size_bytes": 98114
+    },
+    {
+      "path": "var/markdown_output_clean/УКАЗ №1014.md",
+      "sha256": "94819d48e58181fa49f165a8d2bcede99f215726e26d2c277681ff08b39d578c",
+      "size_bytes": 15343
+    },
+    {
+      "path": "var/markdown_output_clean/Указ Президента РФ от 06.02.2020 № 98 (ред. от 10.10.2024).md",
+      "sha256": "7486bed22b0e0e388b94fb481fa73d38efcf58830caa36e3b48a002b865338ab",
+      "size_bytes": 20630
+    },
+    {
+      "path": "var/markdown_output_clean/Указ Президента РФ от 07.05.2024 N 309.md",
+      "sha256": "6d38a34d27d56318798f9ee43987213f9febe66c3652b372e8445a3263cf1b9f",
+      "size_bytes": 42569
+    },
+    {
+      "path": "var/markdown_output_clean/Указ Президента РФ от 08.11.2021 № 633.md",
+      "sha256": "c0daf4facfbe20b5cfae09901c99e1be0795d7d6b145a38228731b2a23b6c54f",
+      "size_bytes": 58955
+    },
+    {
+      "path": "var/markdown_output_clean/Указ Президента РФ от 19.07.2018 N 444 (ред. от 05.06.2025).md",
+      "sha256": "738653d847fdccf88f65cbf6aa91d4f1e380b4dde4859d93735136988d838d28",
+      "size_bytes": 76732
+    },
+    {
+      "path": "var/markdown_output_clean/ФЗ - 172 (13.07.2024).md",
+      "sha256": "76ac0dc42d62c3b614aadc17debdd79a1ed238901502de3f00412ba35edb6eb1",
+      "size_bytes": 229768
+    },
+    {
+      "path": "var/markdown_output_clean/ФЗ от 29.11.2007 № 282-ФЗ.md",
+      "sha256": "19ef31615fa691ac70dd69e3d43adf02b8eb8d3ce26b5d390326069abf102d6a",
+      "size_bytes": 81605
+    },
+    {
+      "path": "var/markdown_output_clean/Федеральный закон от 28_12_2024 N 523-ФЗ.md",
+      "sha256": "c77b396922bd024d347004e9d0e502c63aeec8992ed220039ffa71f36a549b4f",
+      "size_bytes": 139766
+    },
+    {
+      "path": "var/markdown_output_clean/Формы паспортов региональных государственных программ.md",
+      "sha256": "368a2b92bf9f9aeb618f7b396488c96c8b5f33d1f01fb450ee188550a88145c9",
+      "size_bytes": 75565
+    },
+    {
+      "path": "НПА для НИР/Бюджетный кодекс Российской Федерации от 31.07.1998 N145 (ред. 28.12.2025).docx",
+      "sha256": "69d90bff1e16e9740942618ef72b089b67763f09376cf0ac74106faa9e88d70d",
+      "size_bytes": 733052
+    },
+    {
+      "path": "НПА для НИР/Временный Регламент обработки инцедентов от 25.12.2024.pdf",
+      "sha256": "7796081a87f0993e896b31e6f6ef510105f774370a272c74426ac42ea910edca",
+      "size_bytes": 524992
+    },
+    {
+      "path": "НПА для НИР/Временный_порядок_управления_и_мониторинга_Единого_плана_утв_ДГ (1).docx",
+      "sha256": "2991e5c1d6f64014412210502ec790a4caaa8d23ddd011d72cb8b0ba9b3b44fa",
+      "size_bytes": 98520
+    },
+    {
+      "path": "НПА для НИР/ГОСТ_Р_71136_2023 Национальный стандарт методики расчета показателя.pdf",
+      "sha256": "169e16b09ae22a368c72bed98cceeb5b847918604e6b3ba81651dbefc019a4b1",
+      "size_bytes": 467952
+    },
+    {
+      "path": "НПА для НИР/Глоссарий.docx",
+      "sha256": "a86a2bd4d9a9e1386d07af4a444fa6df4e732853da157e25436e31e10e77d803",
+      "size_bytes": 46256
+    },
+    {
+      "path": "НПА для НИР/ЕМР (ред. от 02.06.2025).docx",
+      "sha256": "e54fc52779b66e3d69067a90be338cb847a0fbf334f3200badd5073c994b147f",
+      "size_bytes": 38708
+    },
+    {
+      "path": "НПА для НИР/Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).docx",
+      "sha256": "677bd3e1a32e03fe5390b55b36996a88e4677f8beb9846b2373d51d400eb5671",
+      "size_bytes": 205124
+    },
+    {
+      "path": "НПА для НИР/МР УД от 31.05.2025.docx",
+      "sha256": "9074d462983ce1ed7e10ea096c104ccbf1efd237fdd455d9704646956fff4873",
+      "size_bytes": 136755
+    },
+    {
+      "path": "НПА для НИР/МР по оценке эффективности ВПО от 19.08.2024.pdf",
+      "sha256": "db039d88e086b53382308766ed24b6e58e1a4cb61d274a88bc122d73a26b21ad",
+      "size_bytes": 1423634
+    },
+    {
+      "path": "НПА для НИР/МР по оценке эффективности РПО от 19.08.2024.pdf",
+      "sha256": "2a34998322559483ac2ec9047830ddd94d1fda223b603000741ea601dbcada6e",
+      "size_bytes": 1211014
+    },
+    {
+      "path": "НПА для НИР/МР по оценке эффективности работы с рисками 30.09.2024.pdf",
+      "sha256": "f4b669686d87fb92825a18a1de67ec25792ab4782c1b802e3b9bb3115d6e17ce",
+      "size_bytes": 1630250
+    },
+    {
+      "path": "НПА для НИР/МР по управлению рисками НП, ФП, ВП и РегП 19.09.2024.docx",
+      "sha256": "13f92636b510da202a29cdfd29b14784495d6c22889d0facb989c3b997989af3",
+      "size_bytes": 27666
+    },
+    {
+      "path": "НПА для НИР/МР_по_разработке_и_реализации_ГП_субъектов_РФ_и_муниципальных_программ (1).docx",
+      "sha256": "7b3853fa001895d3f793cebc60c9f9cb352d634d4edf31a6d9db83affa4969d8",
+      "size_bytes": 45555
+    },
+    {
+      "path": "НПА для НИР/МЭР № 500 23.03.2025.docx",
+      "sha256": "3aefb791dee1257404a994a868ab4bed0b95ecf2fcc240d99edce0622b3c8418",
+      "size_bytes": 132653
+    },
+    {
+      "path": "НПА для НИР/Методические рекомендации по организации ВПО и РПО от 27.09.2022.docx",
+      "sha256": "ce38ec388d8b8af0fad9e622a569d83a17d0cabfb1248fe1749414d0e703aa76",
+      "size_bytes": 33485
+    },
+    {
+      "path": "НПА для НИР/ПП РФ от 15.05.2023 N 752 (ред. от 29.04.2025).docx",
+      "sha256": "d51fa01154da6b0b12120a32229fb5e520209c35b19d47e5124820319135551f",
+      "size_bytes": 21814
+    },
+    {
+      "path": "НПА для НИР/Перечень структурированной части характеристики мероприятий (результатов) (ред. 19.12.2023).pdf",
+      "sha256": "98c2de6339609c436ca40a0552f1389bf3caf82a25982c877fd44744a77989be",
+      "size_bytes": 218262
+    },
+    {
+      "path": "НПА для НИР/Порядок подготовки, проведения, принятия решений и контроля исполнения решений ПС и НП.pdf",
+      "sha256": "0e52af75eeea1760faaf6d711892fa5b53a2a99d972632c87cdb57494cd7f0e3",
+      "size_bytes": 101307
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 05.12.2025 N1990.docx",
+      "sha256": "ddc35621ffce11c25a66973a1bf0ee15754829ab40498051f00d5c8a2c34fb5f",
+      "size_bytes": 105476
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 06.10.2025 N 1552 (ред. от 05.12.2025).docx",
+      "sha256": "776c105656b4cfd07491a3c47d9b0e511528c7b0d2ddb8efe2fd06ee9a97c8ce",
+      "size_bytes": 115702
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 06.11.2025 № 1752.docx",
+      "sha256": "15c7d70fcf5d972de816c8d676231ae8d986a0e57f11f008419032b81162c85e",
+      "size_bytes": 81954
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 0702.2025 N 118.docx",
+      "sha256": "cc36033f271f1cbe84e0157c7c460924d49b2f2fc7d06ccdfa981915fa63a1ba",
+      "size_bytes": 35917
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 26.05.2021 N 786 (ред. от 02.08.2025).docx",
+      "sha256": "221058931a2be59806f7cae7e71209aed24ce4b4431a4ef0b1ba3d13ab965ee3",
+      "size_bytes": 67153
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 30.09.2014 N 999 (ред. 26.12.2025).docx",
+      "sha256": "d16d94423b7f0e9783e9c5673a5f94730c66debd77f0104f3d0d916e4e01efd9",
+      "size_bytes": 133477
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 30.11.2023 N2050 (ред. 26.12.2025).docx",
+      "sha256": "d0bc3847816236234bf16d459c2145d5be3b366c4941e4464ea8d856bdb81e17",
+      "size_bytes": 87788
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 30_05_2024 N 702.docx",
+      "sha256": "8512c5105e108a24a6ccdecf40073cff52e1599cc4bdd80f4e873c33e528710c",
+      "size_bytes": 92648
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства РФ от 31.10.2018 № 1288 (ред. 06.11.2025).docx",
+      "sha256": "9b85f162f64f5b3371f43b6243ccea579177fae1e648e543df11d918b69fc519",
+      "size_bytes": 114679
+    },
+    {
+      "path": "НПА для НИР/Постановление Правительства № 1093.docx",
+      "sha256": "26425ac8572ce0df37b02da35fce9a9de768de62ee4b1c0d5c8ecf651b1a3b5e",
+      "size_bytes": 32703
+    },
+    {
+      "path": "НПА для НИР/Приказ Минстроя России от 17.03.2025 № 163пр.docx",
+      "sha256": "0f7fa8598580659932626488b1687e18aa0bbfecccb4b67a80c0f68c09d36237",
+      "size_bytes": 102113
+    },
+    {
+      "path": "НПА для НИР/Приказ Минфина России N 48н, Минэкономразвития России N 249 от 14.04.2023.docx",
+      "sha256": "1bd4e7b9d41519f791737c36a6f7824fb6395307fefc5ec38f54af09efb6c371",
+      "size_bytes": 17177
+    },
+    {
+      "path": "НПА для НИР/Приказ Минфина России от 14.09.2023 N 145н Об утверждении общих требований к формированию плана по достижению показателей ГП РФ.docx.pdf",
+      "sha256": "4ef568a8188550cdc9d429a6c703cca810a09d34dd5ed6c90687a7f059ebbdc9",
+      "size_bytes": 356527
+    },
+    {
+      "path": "НПА для НИР/Приказ Минфина России от 14.12.2018 № 270н (1).docx",
+      "sha256": "4e9f664726ce7dcaca976ab92503d24d242c0647cceb82e0a8811aab84c73dea",
+      "size_bytes": 214491
+    },
+    {
+      "path": "НПА для НИР/Приказ Минфина России от 15.05.2025 N 54н Порядок формирования информации по декомпозированным параметрам.pdf",
+      "sha256": "c0aa62e244b7f331e8201c9999a83af197b532dac095ed10076bc9f9a0eb275a",
+      "size_bytes": 166992
+    },
+    {
+      "path": "НПА для НИР/Приказ Минфина России от 30.09.2025 N135н.docx",
+      "sha256": "aba4b878397d39b60b688de7a80aa96aac07e91c8f940e120cfbd488c4207390",
+      "size_bytes": 175807
+    },
+    {
+      "path": "НПА для НИР/Приказ Минэкономразвития России от 23.12.2024 N 813.docx",
+      "sha256": "7dfaf6e1536a862f4cc8fcf54972ecbc657efd93882fdedeab88b206b50305bd",
+      "size_bytes": 56364
+    },
+    {
+      "path": "НПА для НИР/Приказ Минэкономразвития №722 от 30.11.2021 ( ред. от 26.09.2023).docx",
+      "sha256": "b461676851f8c52dd077df76b8e0da2af1cb61386404540e3ed8c92221820d6d",
+      "size_bytes": 27119
+    },
+    {
+      "path": "НПА для НИР/Приказ № 364 13 июня 2024 г.docx",
+      "sha256": "80d8c3782873d065168f0d4ab62370bb866b3c806527a4588dab74b6d16c58f6",
+      "size_bytes": 18803
+    },
+    {
+      "path": "НПА для НИР/Приказ № 399 01.07.2024.docx",
+      "sha256": "95244025d47c144b57ffb47a9cc0c2d2997a93877ef7c26d07bf96b8d51865ac",
+      "size_bytes": 17915
+    },
+    {
+      "path": "НПА для НИР/Приложение 1 (ред. 02.06.2025) (11).docx",
+      "sha256": "a7ed234ba9856cbdd22eefa32ba012d6a344f0ff532a3ddd1480a2caae1eb88a",
+      "size_bytes": 258957
+    },
+    {
+      "path": "НПА для НИР/Приложение 2 Порядок применения типов мероприятий (результатов), типов КТ и параметров характеристики ФП, ВП, РегП (ред. от 19.12.2023) (12).docx",
+      "sha256": "b7fa6622ac45eb8cde8f2a2774df028d323312a17e3bdff961b7bbff500b6427",
+      "size_bytes": 72713
+    },
+    {
+      "path": "НПА для НИР/Приложение 4_Порядок внесения изменений в национальные проекты, федеральные проекты и ведомственные проекты (ред. от 02.06.2025).docx",
+      "sha256": "0758f597c8a58bf09c339ca91962bacf89e578b3d83362b6d32078b513a47a72",
+      "size_bytes": 417346
+    },
+    {
+      "path": "НПА для НИР/Приложение 5_Порядок проведения мониторинга национальных проектов, федеральных проектов и ведомственных проектов (ред. от 02.06.2025).docx",
+      "sha256": "e356fb2043bb0dc68179c97c851038403ec1b12f466b64a57b2aecd4965ef094",
+      "size_bytes": 235892
+    },
+    {
+      "path": "НПА для НИР/Приложение 6 (ред. от 02.06.2025) (7).docx",
+      "sha256": "61c0822e0522d1f3447a569dfa74a761ea4606c80be55dba941d5c06912ecd38",
+      "size_bytes": 74819
+    },
+    {
+      "path": "НПА для НИР/Приложение_3_Порядок_разработки_и_внесения_изменений_в_рабочие_планы ред 01.07.2022 (2).docx",
+      "sha256": "90692731530ddd61fb70997f45d639ab1257ee81579bc2974453e9ee7a0161ce",
+      "size_bytes": 31120
+    },
+    {
+      "path": "НПА для НИР/Приложение_7_Порядок_организации_участия_ОМС_ред _01_07_2022.docx",
+      "sha256": "d4b0bc31c61160ca5cae88980d5445f34b81d8f1ebbeb9dc80fc68362e0430f4",
+      "size_bytes": 26975
+    },
+    {
+      "path": "НПА для НИР/Приложение_8_Порядок_завершения_НП,_ФП,_ВП,_РегП_и_их_отдельных параметров ред 19.12.2023 (1).docx",
+      "sha256": "9c8a8909779aa5f9d1dc1871a8df280fe14535712274644720ce1674ba7aa3c7",
+      "size_bytes": 51946
+    },
+    {
+      "path": "НПА для НИР/Приложение_9_Порядок_проведения_контрольных_мероприятий_ПО_ПРФ_ред 13.07.2023.docx",
+      "sha256": "1e40f6d35d60e5808231b739a6f41bfc0d0b89475eae378dca9ef0ea25c2c899",
+      "size_bytes": 80110
+    },
+    {
+      "path": "НПА для НИР/Приложения_3_1,_3_2_Рабочие_планы_ФП,_РегП_01_07_22 (1).xlsx",
+      "sha256": "6772c42e50d000ce29aaca7e97c40bb7ebe1096adc04408e044f33b088f35d19",
+      "size_bytes": 38972
+    },
+    {
+      "path": "НПА для НИР/Регламент СВПО от 05.03.2025.pdf",
+      "sha256": "6227ab44385da11c9ca0b048213179bc17c96a683e47f5889547b6525dfbfc67",
+      "size_bytes": 857750
+    },
+    {
+      "path": "НПА для НИР/Регламент согласования руководителей ВПО РПО от 06.10.2023.pdf",
+      "sha256": "c2bf406d46d7671e7ee67cffa7fbc90a8920cd4c222479ac2edc403b862413f9",
+      "size_bytes": 466636
+    },
+    {
+      "path": "НПА для НИР/Регламент_QR.pdf",
+      "sha256": "1e79908213df832e1b2acf987a9324fa822c691897643eb06010ef474554a9a3",
+      "size_bytes": 1065680
+    },
+    {
+      "path": "НПА для НИР/Регламент_брендирование.pdf",
+      "sha256": "12ed97bac3792d941591b3a15a12c0696ed1cfe395ae9fa4d84b52f29bf46a82",
+      "size_bytes": 640388
+    },
+    {
+      "path": "НПА для НИР/Регламент_обработки_инцидентов_по_ЕП_от_31_10_2025.docx",
+      "sha256": "069e51002c90172cbbc22611b46ed5fc91a03cf2f596bfa9458f17f4c493244b",
+      "size_bytes": 108687
+    },
+    {
+      "path": "НПА для НИР/Стандарт Новые национальные проекты на период 2025-2030 годов (утв. от 05.06.2024 № ММ-П6-16823).pdf",
+      "sha256": "1edf26d5b96a0557f011b10624947f9ec6ce9da453edd22f804f890a311108e8",
+      "size_bytes": 506305
+    },
+    {
+      "path": "НПА для НИР/Стандарт Новые национальные проекты на период 2025-2030 годов. Приложение.pdf",
+      "sha256": "cd85cfa06fec77222a06004f2735b44f279624a293c12250edca07fc9d1d7a20",
+      "size_bytes": 975857
+    },
+    {
+      "path": "НПА для НИР/Стандарт ПК.docx",
+      "sha256": "80373fba11c28dd0b6b0ceb5aa7ec27e2e6b90468a3f6a2f1053782385208ec4",
+      "size_bytes": 83163
+    },
+    {
+      "path": "НПА для НИР/УКАЗ №1014.docx",
+      "sha256": "d14583e30b46304022f2456c2ad00bbfe653a8b23b5e0ffaab22864928ac101d",
+      "size_bytes": 16893
+    },
+    {
+      "path": "НПА для НИР/Указ Президента РФ от 06.02.2020 № 98 (ред. от 10.10.2024).docx",
+      "sha256": "944fdfcb1d5a14c0c05396b724ebd8e69e5d8ffd37223209e1cae74cc22eb921",
+      "size_bytes": 18819
+    },
+    {
+      "path": "НПА для НИР/Указ Президента РФ от 07.05.2024 N 309.docx",
+      "sha256": "f3545f9c7aa3b23fecaf903fb7346eacefc121cba344a95917dfd99b75fc4f90",
+      "size_bytes": 23452
+    },
+    {
+      "path": "НПА для НИР/Указ Президента РФ от 08.11.2021 № 633.docx",
+      "sha256": "60070d99242405c7ff15b294f994e7f4cf1595e2418f32a62af9ab26173f65cc",
+      "size_bytes": 23227
+    },
+    {
+      "path": "НПА для НИР/Указ Президента РФ от 19.07.2018 N 444 (ред. от 05.06.2025).docx",
+      "sha256": "52c98a2f397035b1547629a04cc2398d21901b051607ec9679719c9e6fe731a4",
+      "size_bytes": 23654
+    },
+    {
+      "path": "НПА для НИР/ФЗ - 172 (13.07.2024).docx",
+      "sha256": "d4696428288cd4fa346e61a86d378ac8fbc8f5683c26f4eeded1ba4af5e32a89",
+      "size_bytes": 45119
+    },
+    {
+      "path": "НПА для НИР/ФЗ от 29.11.2007 № 282-ФЗ.docx",
+      "sha256": "c32cf89b61a1bc79582a05d8e66a420a6f4c97d70ae4ac3c231ceb5fbfaa17a9",
+      "size_bytes": 27003
+    },
+    {
+      "path": "НПА для НИР/Федеральный закон от 28_12_2024 N 523-ФЗ.docx",
+      "sha256": "3daa4e6a570f6ead528db05717b1be31fd881dfae07a4b3bb81b1406617e767e",
+      "size_bytes": 65807
+    },
+    {
+      "path": "НПА для НИР/Формы паспортов региональных государственных программ.pdf",
+      "sha256": "b2d4a8f34f1fea291cac3a2e095e4b80494d1ade8cc0f33ad994daca0cadcdfc",
+      "size_bytes": 330758
+    }
+  ]
+}

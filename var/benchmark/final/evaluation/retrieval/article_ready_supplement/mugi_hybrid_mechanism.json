@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "analysis_type": "offline same-run/same-seed mechanism analysis; not a new retrieval system or independent experiment",
+  "query_groups_per_seed": 544,
+  "seeds": {
+    "0": {
+      "query_groups": 544,
+      "recall_at_60": {
+        "mugi": 0.8385504201680672,
+        "mugi_dense": 0.8703212535014005,
+        "hybrid": 0.9008972338935575
+      },
+      "union_recall_before_cutoff_diagnostic": 0.928702731092437,
+      "intersection_size": {
+        "mean": 23.689338235294116,
+        "min": 2,
+        "max": 47
+      },
+      "jaccard_candidate_sets": {
+        "mean": 0.25781611279432903,
+        "min": 0.01694915254237288,
+        "max": 0.6438356164383562
+      },
+      "pre_fusion_union_size": {
+        "mean": 96.31066176470588,
+        "min": 73,
+        "max": 118
+      },
+      "distinct_candidate_chunk_ids": {
+        "mugi": 3259,
+        "mugi_dense": 3249,
+        "hybrid": 3377
+      },
+      "unique_relevant_group_chunk_pairs": {
+        "mugi": 702,
+        "mugi_dense": 753,
+        "hybrid": 784,
+        "union": 819
+      },
+      "distinct_relevant_chunk_ids": {
+        "mugi": 404,
+        "mugi_dense": 424,
+        "hybrid": 429,
+        "union": 444
+      },
+      "branch_only_relevant_group_chunk_pairs": {
+        "bm25_only": 66,
+        "dense_only": 117
+      },
+      "macro_contribution_to_union_recall": {
+        "bm25_only": 0.058381477591036415,
+        "dense_only": 0.09015231092436975
+      },
+      "rrf_lost_relevant_group_chunk_pairs": {
+        "union": 35,
+        "mugi": 14,
+        "mugi_dense": 21
+      },
+      "groups_with_rrf_lost_relevant": {
+        "union": 33,
+        "mugi": 14,
+        "mugi_dense": 21
+      },
+      "macro_relevant_fraction_lost_by_rrf": {
+        "union": 0.027805497198879554,
+        "mugi": 0.010723039215686275,
+        "mugi_dense": 0.017082457983193276
+      }
+    },
+    "1": {
+      "query_groups": 544,
+      "recall_at_60": {
+        "mugi": 0.8421962535014006,
+        "mugi_dense": 0.8709952731092436,
+        "hybrid": 0.9033482142857143
+      },
+      "union_recall_before_cutoff_diagnostic": 0.9321341036414567,
+      "intersection_size": {
+        "mean": 24.080882352941178,
+        "min": 2,
+        "max": 51
+      },
+      "jaccard_candidate_sets": {
+        "mean": 0.2628799128110324,
+        "min": 0.01694915254237288,
+        "max": 0.7391304347826086
+      },
+      "pre_fusion_union_size": {
+        "mean": 95.91911764705883,
+        "min": 69,
+        "max": 118
+      },
+      "distinct_candidate_chunk_ids": {
+        "mugi": 3279,
+        "mugi_dense": 3251,
+        "hybrid": 3380
+      },
+      "unique_relevant_group_chunk_pairs": {
+        "mugi": 711,
+        "mugi_dense": 753,
+        "hybrid": 790,
+        "union": 822
+      },
+      "distinct_relevant_chunk_ids": {
+        "mugi": 408,
+        "mugi_dense": 424,
+        "hybrid": 430,
+        "union": 444
+      },
+      "branch_only_relevant_group_chunk_pairs": {
+        "bm25_only": 69,
+        "dense_only": 111
+      },
+      "macro_contribution_to_union_recall": {
+        "bm25_only": 0.061138830532212876,
+        "dense_only": 0.08993785014005602
+      },
+      "rrf_lost_relevant_group_chunk_pairs": {
+        "union": 32,
+        "mugi": 13,
+        "mugi_dense": 19
+      },
+      "groups_with_rrf_lost_relevant": {
+        "union": 31,
+        "mugi": 13,
+        "mugi_dense": 18
+      },
+      "macro_relevant_fraction_lost_by_rrf": {
+        "union": 0.0287858893557423,
+        "mugi": 0.012101715686274508,
+        "mugi_dense": 0.016684173669467787
+      }
+    },
+    "2": {
+      "query_groups": 544,
+      "recall_at_60": {
+        "mugi": 0.8350271358543417,
+        "mugi_dense": 0.8684830182072829,
+        "hybrid": 0.9037464985994398
+      },
+      "union_recall_before_cutoff_diagnostic": 0.9308473389355743,
+      "intersection_size": {
+        "mean": 23.845588235294116,
+        "min": 1,
+        "max": 47
+      },
+      "jaccard_candidate_sets": {
+        "mean": 0.25964373295769877,
+        "min": 0.008403361344537815,
+        "max": 0.6438356164383562
+      },
+      "pre_fusion_union_size": {
+        "mean": 96.15441176470588,
+        "min": 73,
+        "max": 119
+      },
+      "distinct_candidate_chunk_ids": {
+        "mugi": 3277,
+        "mugi_dense": 3246,
+        "hybrid": 3372
+      },
+      "unique_relevant_group_chunk_pairs": {
+        "mugi": 705,
+        "mugi_dense": 752,
+        "hybrid": 788,
+        "union": 820
+      },
+      "distinct_relevant_chunk_ids": {
+        "mugi": 405,
+        "mugi_dense": 425,
+        "hybrid": 431,
+        "union": 444
+      },
+      "branch_only_relevant_group_chunk_pairs": {
+        "bm25_only": 68,
+        "dense_only": 115
+      },
+      "macro_contribution_to_union_recall": {
+        "bm25_only": 0.06236432072829132,
+        "dense_only": 0.09582020308123249
+      },
+      "rrf_lost_relevant_group_chunk_pairs": {
+        "union": 32,
+        "mugi": 14,
+        "mugi_dense": 18
+      },
+      "groups_with_rrf_lost_relevant": {
+        "union": 30,
+        "mugi": 13,
+        "mugi_dense": 17
+      },
+      "macro_relevant_fraction_lost_by_rrf": {
+        "union": 0.02710084033613445,
+        "mugi": 0.013020833333333332,
+        "mugi_dense": 0.01408000700280112
+      }
+    }
+  },
+  "across_seeds": {
+    "recall_at_60": {
+      "mugi": {
+        "mean": 0.8385912698412699,
+        "min": 0.8350271358543417,
+        "max": 0.8421962535014006
+      },
+      "mugi_dense": {
+        "mean": 0.8699331816059757,
+        "min": 0.8684830182072829,
+        "max": 0.8709952731092436
+      },
+      "hybrid": {
+        "mean": 0.9026639822595706,
+        "min": 0.9008972338935575,
+        "max": 0.9037464985994398
+      }
+    },
+    "unique_relevant_group_chunk_pairs": {
+      "mugi": {
+        "mean": 706.0,
+        "min": 702,
+        "max": 711
+      },
+      "mugi_dense": {
+        "mean": 752.6666666666666,
+        "min": 752,
+        "max": 753
+      },
+      "hybrid": {
+        "mean": 787.3333333333334,
+        "min": 784,
+        "max": 790
+      },
+      "union": {
+        "mean": 820.3333333333334,
+        "min": 819,
+        "max": 822
+      }
+    },
+    "distinct_relevant_chunk_ids": {
+      "mugi": {
+        "mean": 405.6666666666667,
+        "min": 404,
+        "max": 408
+      },
+      "mugi_dense": {
+        "mean": 424.3333333333333,
+        "min": 424,
+        "max": 425
+      },
+      "hybrid": {
+        "mean": 430.0,
+        "min": 429,
+        "max": 431
+      },
+      "union": {
+        "mean": 444.0,
+        "min": 444,
+        "max": 444
+      }
+    },
+    "branch_only_relevant_group_chunk_pairs": {
+      "bm25_only": {
+        "mean": 67.66666666666667,
+        "min": 66,
+        "max": 69
+      },
+      "dense_only": {
+        "mean": 114.33333333333333,
+        "min": 111,
+        "max": 117
+      }
+    },
+    "macro_contribution_to_union_recall": {
+      "bm25_only": {
+        "mean": 0.060628209617180205,
+        "min": 0.058381477591036415,
+        "max": 0.06236432072829132
+      },
+      "dense_only": {
+        "mean": 0.0919701213818861,
+        "min": 0.08993785014005602,
+        "max": 0.09582020308123249
+      }
+    },
+    "rrf_lost_relevant_group_chunk_pairs": {
+      "union": {
+        "mean": 33.0,
+        "min": 32,
+        "max": 35
+      },
+      "mugi": {
+        "mean": 13.666666666666666,
+        "min": 13,
+        "max": 14
+      },
+      "mugi_dense": {
+        "mean": 19.333333333333332,
+        "min": 18,
+        "max": 21
+      }
+    },
+    "groups_with_rrf_lost_relevant": {
+      "union": {
+        "mean": 31.333333333333332,
+        "min": 30,
+        "max": 33
+      },
+      "mugi": {
+        "mean": 13.333333333333334,
+        "min": 13,
+        "max": 14
+      },
+      "mugi_dense": {
+        "mean": 18.666666666666668,
+        "min": 17,
+        "max": 21
+      }
+    },
+    "macro_relevant_fraction_lost_by_rrf": {
+      "union": {
+        "mean": 0.027897408963585436,
+        "min": 0.02710084033613445,
+        "max": 0.0287858893557423
+      },
+      "mugi": {
+        "mean": 0.011948529411764705,
+        "min": 0.010723039215686275,
+        "max": 0.013020833333333332
+      },
+      "mugi_dense": {
+        "mean": 0.015948879551820727,
+        "min": 0.01408000700280112,
+        "max": 0.017082457983193276
+      }
+    },
+    "distinct_candidate_chunk_ids": {
+      "mugi": {
+        "mean": 3271.6666666666665,
+        "min": 3259,
+        "max": 3279
+      },
+      "mugi_dense": {
+        "mean": 3248.6666666666665,
+        "min": 3246,
+        "max": 3251
+      },
+      "hybrid": {
+        "mean": 3376.3333333333335,
+        "min": 3372,
+        "max": 3380
+      }
+    },
+    "intersection_size": {
+      "mean_of_seed_means": 23.871936274509803,
+      "min_of_seed_minima": 1,
+      "max_of_seed_maxima": 51,
+      "seed_mean_range": {
+        "mean": 23.871936274509803,
+        "min": 23.689338235294116,
+        "max": 24.080882352941178
+      }
+    },
+    "jaccard_candidate_sets": {
+      "mean_of_seed_means": 0.26011325285435344,
+      "min_of_seed_minima": 0.008403361344537815,
+      "max_of_seed_maxima": 0.7391304347826086,
+      "seed_mean_range": {
+        "mean": 0.26011325285435344,
+        "min": 0.25781611279432903,
+        "max": 0.2628799128110324
+      }
+    },
+    "pre_fusion_union_size": {
+      "mean_of_seed_means": 96.12806372549021,
+      "min_of_seed_minima": 69,
+      "max_of_seed_maxima": 119,
+      "seed_mean_range": {
+        "mean": 96.12806372549021,
+        "min": 95.91911764705883,
+        "max": 96.31066176470588
+      }
+    },
+    "union_recall_before_cutoff_diagnostic": {
+      "mean": 0.930561391223156,
+      "min": 0.928702731092437,
+      "max": 0.9321341036414567
+    },
+    "query_groups_per_seed": 544,
+    "seed_count": 3,
+    "seeds_are_not_independent_query_samples": true
+  },
+  "primary_rrf_k": 60,
+  "limit": 60,
+  "tie_breaking": "canonical chunk ID",
+  "saved_hybrid_candidate_rankings_reproduced": true,
+  "lineage_checks": {
+    "deterministic": {
+      "dependent_pairs_checked": 0,
+      "hybrid_groups_checked": 0
+    },
+    "seed0": {
+      "dependent_pairs_checked": 1644,
+      "hybrid_groups_checked": 548
+    },
+    "seed1": {
+      "dependent_pairs_checked": 1644,
+      "hybrid_groups_checked": 548
+    },
+    "seed2": {
+      "dependent_pairs_checked": 1644,
+      "hybrid_groups_checked": 548
+    }
+  },
+  "union_diagnostic_warning": "Pre-fusion union Recall has no 60-ID cutoff and is not a registered retrieval system or confirmatory comparison.",
+  "per_query_file": "mugi_hybrid_mechanism_per_query.jsonl"
+}

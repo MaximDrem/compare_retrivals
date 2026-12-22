@@ -1,0 +1,738 @@
+{
+  "schema_version": 1,
+  "protocol": {
+    "unit_of_independent_analysis": "unique answerable query group",
+    "seed_handling": "paired within seed, then average each query effect over seeds",
+    "query_count": 544,
+    "seed_count": 3,
+    "seeds_are_not_independent_query_samples": true,
+    "deterministic_baseline_pairing": "B1W per-query values are reused by group_id within each seed without rerunning or adding independent samples",
+    "bootstrap": "percentile CI over query groups resampled with replacement",
+    "permutation": "two-sided sign-flip test over seed-averaged per-query deltas",
+    "bootstrap_samples": 10000,
+    "permutation_samples": 10000,
+    "random_seed_schedule": [
+      20251217,
+      "predefined comparison index",
+      "metric index"
+    ],
+    "multiple_testing": "Holm within the 7 predefined comparisons separately for each metric",
+    "primary_metric": "Final_Recall@60"
+  },
+  "comparisons": [
+    {
+      "comparison": "dense_integration_query2doc",
+      "system_a": "Query2doc-Dense-Jina",
+      "system_b": "Query2doc",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": 0.030034722222222223,
+          "mean_delta_percentage_points": 3.0034722222222223,
+          "bootstrap_95_ci": [
+            0.007179330065359478,
+            0.05266799428104572
+          ],
+          "permutation_p": 0.011398860113988602,
+          "query_wins": 109,
+          "query_ties": 363,
+          "query_losses": 72,
+          "per_seed_mean_deltas": {
+            "0": 0.037364320728291316,
+            "1": 0.01959033613445378,
+            "2": 0.03314950980392156
+          },
+          "between_seed_sd_of_mean_delta": 0.00928736013864138,
+          "between_seed_min_mean_delta": 0.01959033613445378,
+          "between_seed_max_mean_delta": 0.037364320728291316,
+          "holm_adjusted_p": 0.03419658034196581,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": 0.020010504201680674,
+          "mean_delta_percentage_points": 2.0010504201680672,
+          "bootstrap_95_ci": [
+            -0.0002716138538748821,
+            0.041028244631185797
+          ],
+          "permutation_p": 0.05799420057994201,
+          "query_wins": 92,
+          "query_ties": 377,
+          "query_losses": 75,
+          "per_seed_mean_deltas": {
+            "0": 0.02469362745098039,
+            "1": 0.020080532212885156,
+            "2": 0.015257352941176472
+          },
+          "between_seed_sd_of_mean_delta": 0.004718527005100081,
+          "between_seed_min_mean_delta": 0.015257352941176472,
+          "between_seed_max_mean_delta": 0.02469362745098039,
+          "holm_adjusted_p": 0.28997100289971,
+          "holm_significant_0_05": false
+        },
+        "nDCG@10": {
+          "mean_delta": 0.011116463199139674,
+          "mean_delta_percentage_points": 1.1116463199139675,
+          "bootstrap_95_ci": [
+            -0.003851763518457529,
+            0.027022367970228035
+          ],
+          "permutation_p": 0.15028497150284972,
+          "query_wins": 139,
+          "query_ties": 249,
+          "query_losses": 156,
+          "per_seed_mean_deltas": {
+            "0": 0.017569692019621625,
+            "1": 0.00828949663623424,
+            "2": 0.007490200941563155
+          },
+          "between_seed_sd_of_mean_delta": 0.005602931380893764,
+          "between_seed_min_mean_delta": 0.007490200941563155,
+          "between_seed_max_mean_delta": 0.017569692019621625,
+          "holm_adjusted_p": 0.6011398860113989,
+          "holm_significant_0_05": false
+        },
+        "Hit@10": {
+          "mean_delta": 0.016544117647058824,
+          "mean_delta_percentage_points": 1.6544117647058825,
+          "bootstrap_95_ci": [
+            -0.005514705882352941,
+            0.0392156862745098
+          ],
+          "permutation_p": 0.1523847615238476,
+          "query_wins": 54,
+          "query_ties": 445,
+          "query_losses": 45,
+          "per_seed_mean_deltas": {
+            "0": 0.022058823529411766,
+            "1": 0.012867647058823529,
+            "2": 0.014705882352941176
+          },
+          "between_seed_sd_of_mean_delta": 0.004863513439456969,
+          "between_seed_min_mean_delta": 0.012867647058823529,
+          "between_seed_max_mean_delta": 0.022058823529411766,
+          "holm_adjusted_p": 0.7619238076192381,
+          "holm_significant_0_05": false
+        }
+      }
+    },
+    {
+      "comparison": "dense_integration_mugi",
+      "system_a": "MuGI-Dense-Jina",
+      "system_b": "MuGI",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": 0.031341911764705875,
+          "mean_delta_percentage_points": 3.1341911764705874,
+          "bootstrap_95_ci": [
+            0.006525224673202614,
+            0.055851715686274506
+          ],
+          "permutation_p": 0.011898810118988102,
+          "query_wins": 96,
+          "query_ties": 389,
+          "query_losses": 59,
+          "per_seed_mean_deltas": {
+            "0": 0.03177083333333334,
+            "1": 0.028799019607843136,
+            "2": 0.033455882352941176
+          },
+          "between_seed_sd_of_mean_delta": 0.0023578746660278386,
+          "between_seed_min_mean_delta": 0.028799019607843136,
+          "between_seed_max_mean_delta": 0.033455882352941176,
+          "holm_adjusted_p": 0.03419658034196581,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": 0.019431314192343608,
+          "mean_delta_percentage_points": 1.9431314192343607,
+          "bootstrap_95_ci": [
+            -0.0009613168183940206,
+            0.040773700105042
+          ],
+          "permutation_p": 0.060693930606939304,
+          "query_wins": 83,
+          "query_ties": 398,
+          "query_losses": 63,
+          "per_seed_mean_deltas": {
+            "0": 0.01729254201680672,
+            "1": 0.0203562675070028,
+            "2": 0.020645133053221288
+          },
+          "between_seed_sd_of_mean_delta": 0.0018578537725251966,
+          "between_seed_min_mean_delta": 0.01729254201680672,
+          "between_seed_max_mean_delta": 0.020645133053221288,
+          "holm_adjusted_p": 0.28997100289971,
+          "holm_significant_0_05": false
+        },
+        "nDCG@10": {
+          "mean_delta": 0.01684773234471551,
+          "mean_delta_percentage_points": 1.684773234471551,
+          "bootstrap_95_ci": [
+            0.0004111230735112679,
+            0.03354050807098706
+          ],
+          "permutation_p": 0.04659534046595341,
+          "query_wins": 146,
+          "query_ties": 253,
+          "query_losses": 145,
+          "per_seed_mean_deltas": {
+            "0": 0.014253039255637366,
+            "1": 0.023014751699069223,
+            "2": 0.013275406079439942
+          },
+          "between_seed_sd_of_mean_delta": 0.005363118257555992,
+          "between_seed_min_mean_delta": 0.013275406079439942,
+          "between_seed_max_mean_delta": 0.023014751699069223,
+          "holm_adjusted_p": 0.23297670232976703,
+          "holm_significant_0_05": false
+        },
+        "Hit@10": {
+          "mean_delta": 0.016544117647058824,
+          "mean_delta_percentage_points": 1.6544117647058825,
+          "bootstrap_95_ci": [
+            -0.006127450980392156,
+            0.03982843137254902
+          ],
+          "permutation_p": 0.1665833416658334,
+          "query_wins": 41,
+          "query_ties": 468,
+          "query_losses": 35,
+          "per_seed_mean_deltas": {
+            "0": 0.01838235294117647,
+            "1": 0.011029411764705883,
+            "2": 0.02022058823529412
+          },
+          "between_seed_sd_of_mean_delta": 0.004863513439456968,
+          "between_seed_min_mean_delta": 0.011029411764705883,
+          "between_seed_max_mean_delta": 0.02022058823529412,
+          "holm_adjusted_p": 0.7619238076192381,
+          "holm_significant_0_05": false
+        }
+      }
+    },
+    {
+      "comparison": "dense_integration_csqe",
+      "system_a": "CSQE-Dense-Jina",
+      "system_b": "CSQE",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": 0.06032329598506069,
+          "mean_delta_percentage_points": 6.032329598506069,
+          "bootstrap_95_ci": [
+            0.037200739670868344,
+            0.08319061478758169
+          ],
+          "permutation_p": 9.999000099990002e-05,
+          "query_wins": 106,
+          "query_ties": 388,
+          "query_losses": 50,
+          "per_seed_mean_deltas": {
+            "0": 0.06357230392156864,
+            "1": 0.05804009103641456,
+            "2": 0.059357492997198884
+          },
+          "between_seed_sd_of_mean_delta": 0.0028897969496468603,
+          "between_seed_min_mean_delta": 0.05804009103641456,
+          "between_seed_max_mean_delta": 0.06357230392156864,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": 0.048138422035480855,
+          "mean_delta_percentage_points": 4.813842203548085,
+          "bootstrap_95_ci": [
+            0.027248081524276376,
+            0.06918672677404294
+          ],
+          "permutation_p": 9.999000099990002e-05,
+          "query_wins": 92,
+          "query_ties": 395,
+          "query_losses": 57,
+          "per_seed_mean_deltas": {
+            "0": 0.046244747899159666,
+            "1": 0.04731705182072829,
+            "2": 0.05085346638655462
+          },
+          "between_seed_sd_of_mean_delta": 0.0024116505336130322,
+          "between_seed_min_mean_delta": 0.046244747899159666,
+          "between_seed_max_mean_delta": 0.05085346638655462,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        },
+        "nDCG@10": {
+          "mean_delta": 0.03658581749674872,
+          "mean_delta_percentage_points": 3.658581749674872,
+          "bootstrap_95_ci": [
+            0.019501752386013968,
+            0.0544173300554468
+          ],
+          "permutation_p": 9.999000099990002e-05,
+          "query_wins": 152,
+          "query_ties": 253,
+          "query_losses": 139,
+          "per_seed_mean_deltas": {
+            "0": 0.03441240933643121,
+            "1": 0.03840005316842083,
+            "2": 0.03694498998539411
+          },
+          "between_seed_sd_of_mean_delta": 0.0020179394168683596,
+          "between_seed_min_mean_delta": 0.03441240933643121,
+          "between_seed_max_mean_delta": 0.03840005316842083,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        },
+        "Hit@10": {
+          "mean_delta": 0.05024509803921569,
+          "mean_delta_percentage_points": 5.0245098039215685,
+          "bootstrap_95_ci": [
+            0.02696078431372549,
+            0.07414215686274508
+          ],
+          "permutation_p": 9.999000099990002e-05,
+          "query_wins": 61,
+          "query_ties": 453,
+          "query_losses": 30,
+          "per_seed_mean_deltas": {
+            "0": 0.04779411764705882,
+            "1": 0.051470588235294115,
+            "2": 0.051470588235294115
+          },
+          "between_seed_sd_of_mean_delta": 0.0021226112837853892,
+          "between_seed_min_mean_delta": 0.04779411764705882,
+          "between_seed_max_mean_delta": 0.051470588235294115,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        }
+      }
+    },
+    {
+      "comparison": "hybrid_vs_mugi_dense",
+      "system_a": "MuGI-Hybrid-RRF",
+      "system_b": "MuGI-Dense-Jina",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": 0.032730800653594766,
+          "mean_delta_percentage_points": 3.2730800653594767,
+          "bootstrap_95_ci": [
+            0.017360855800653593,
+            0.048611621732026135
+          ],
+          "permutation_p": 9.999000099990002e-05,
+          "query_wins": 62,
+          "query_ties": 457,
+          "query_losses": 25,
+          "per_seed_mean_deltas": {
+            "0": 0.03057598039215686,
+            "1": 0.03235294117647059,
+            "2": 0.03526348039215686
+          },
+          "between_seed_sd_of_mean_delta": 0.002366484185630536,
+          "between_seed_min_mean_delta": 0.03057598039215686,
+          "between_seed_max_mean_delta": 0.03526348039215686,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": 0.002092086834733893,
+          "mean_delta_percentage_points": 0.2092086834733893,
+          "bootstrap_95_ci": [
+            -0.011306678921568628,
+            0.015807401085434172
+          ],
+          "permutation_p": 0.7659234076592341,
+          "query_wins": 55,
+          "query_ties": 439,
+          "query_losses": 50,
+          "per_seed_mean_deltas": {
+            "0": 0.006849614845938375,
+            "1": 0.00021883753501400564,
+            "2": -0.0007921918767507001
+          },
+          "between_seed_sd_of_mean_delta": 0.004151035979235758,
+          "between_seed_min_mean_delta": -0.0007921918767507001,
+          "between_seed_max_mean_delta": 0.006849614845938375,
+          "holm_adjusted_p": 1.0,
+          "holm_significant_0_05": false
+        },
+        "nDCG@10": {
+          "mean_delta": 0.0012244791334327092,
+          "mean_delta_percentage_points": 0.12244791334327092,
+          "bootstrap_95_ci": [
+            -0.01045446754343013,
+            0.012830329589071975
+          ],
+          "permutation_p": 0.8446155384461553,
+          "query_wins": 132,
+          "query_ties": 284,
+          "query_losses": 128,
+          "per_seed_mean_deltas": {
+            "0": -0.000669138818638407,
+            "1": -0.000225271758200807,
+            "2": 0.00456784797713734
+          },
+          "between_seed_sd_of_mean_delta": 0.002903935417778176,
+          "between_seed_min_mean_delta": -0.000669138818638407,
+          "between_seed_max_mean_delta": 0.00456784797713734,
+          "holm_adjusted_p": 1.0,
+          "holm_significant_0_05": false
+        },
+        "Hit@10": {
+          "mean_delta": 0.0012254901960784303,
+          "mean_delta_percentage_points": 0.12254901960784302,
+          "bootstrap_95_ci": [
+            -0.014093137254901961,
+            0.01594669117647037
+          ],
+          "permutation_p": 0.9382061793820617,
+          "query_wins": 30,
+          "query_ties": 490,
+          "query_losses": 24,
+          "per_seed_mean_deltas": {
+            "0": 0.003676470588235294,
+            "1": 0.0055147058823529415,
+            "2": -0.0055147058823529415
+          },
+          "between_seed_sd_of_mean_delta": 0.005909099731000586,
+          "between_seed_min_mean_delta": -0.0055147058823529415,
+          "between_seed_max_mean_delta": 0.0055147058823529415,
+          "holm_adjusted_p": 0.9382061793820617,
+          "holm_significant_0_05": false
+        }
+      }
+    },
+    {
+      "comparison": "hybrid_vs_b1w",
+      "system_a": "MuGI-Hybrid-RRF",
+      "system_b": "B1W",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": 0.0413063141923436,
+          "mean_delta_percentage_points": 4.13063141923436,
+          "bootstrap_95_ci": [
+            0.024884417308590097,
+            0.05822562879318394
+          ],
+          "permutation_p": 9.999000099990002e-05,
+          "query_wins": 69,
+          "query_ties": 455,
+          "query_losses": 20,
+          "per_seed_mean_deltas": {
+            "0": 0.03953956582633053,
+            "1": 0.04199054621848739,
+            "2": 0.04238883053221289
+          },
+          "between_seed_sd_of_mean_delta": 0.001542954127719727,
+          "between_seed_min_mean_delta": 0.03953956582633053,
+          "between_seed_max_mean_delta": 0.04238883053221289,
+          "holm_adjusted_p": 0.0006999300069993001,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": 0.00598155929038282,
+          "mean_delta_percentage_points": 0.5981559290382821,
+          "bootstrap_95_ci": [
+            -0.007927936799719886,
+            0.020136809932306245
+          ],
+          "permutation_p": 0.4072592740725927,
+          "query_wins": 54,
+          "query_ties": 460,
+          "query_losses": 30,
+          "per_seed_mean_deltas": {
+            "0": 0.0062062324929971985,
+            "1": 0.009269957983193277,
+            "2": 0.0024684873949579835
+          },
+          "between_seed_sd_of_mean_delta": 0.0034062969742283465,
+          "between_seed_min_mean_delta": 0.0024684873949579835,
+          "between_seed_max_mean_delta": 0.009269957983193277,
+          "holm_adjusted_p": 1.0,
+          "holm_significant_0_05": false
+        },
+        "nDCG@10": {
+          "mean_delta": 0.0036067952821529988,
+          "mean_delta_percentage_points": 0.36067952821529986,
+          "bootstrap_95_ci": [
+            -0.00813065341199004,
+            0.015458876507214522
+          ],
+          "permutation_p": 0.5534446555344466,
+          "query_wins": 144,
+          "query_ties": 299,
+          "query_losses": 101,
+          "per_seed_mean_deltas": {
+            "0": 0.001783217340104264,
+            "1": 0.004600419257227198,
+            "2": 0.004436749249127537
+          },
+          "between_seed_sd_of_mean_delta": 0.0015813836823911087,
+          "between_seed_min_mean_delta": 0.001783217340104264,
+          "between_seed_max_mean_delta": 0.004600419257227198,
+          "holm_adjusted_p": 1.0,
+          "holm_significant_0_05": false
+        },
+        "Hit@10": {
+          "mean_delta": 0.00857843137254902,
+          "mean_delta_percentage_points": 0.857843137254902,
+          "bootstrap_95_ci": [
+            -0.0055147058823529415,
+            0.023284313725490197
+          ],
+          "permutation_p": 0.22227777222277773,
+          "query_wins": 23,
+          "query_ties": 506,
+          "query_losses": 15,
+          "per_seed_mean_deltas": {
+            "0": 0.007352941176470588,
+            "1": 0.012867647058823529,
+            "2": 0.0055147058823529415
+          },
+          "between_seed_sd_of_mean_delta": 0.003826591910783332,
+          "between_seed_min_mean_delta": 0.0055147058823529415,
+          "between_seed_max_mean_delta": 0.012867647058823529,
+          "holm_adjusted_p": 0.7619238076192381,
+          "holm_significant_0_05": false
+        }
+      }
+    },
+    {
+      "comparison": "mugi_dense_vs_b1w",
+      "system_a": "MuGI-Dense-Jina",
+      "system_b": "B1W",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": 0.008575513538748832,
+          "mean_delta_percentage_points": 0.8575513538748832,
+          "bootstrap_95_ci": [
+            -0.01054541608309991,
+            0.027754872782446306
+          ],
+          "permutation_p": 0.38636136386361364,
+          "query_wins": 53,
+          "query_ties": 453,
+          "query_losses": 38,
+          "per_seed_mean_deltas": {
+            "0": 0.00896358543417367,
+            "1": 0.009637605042016807,
+            "2": 0.007125350140056023
+          },
+          "between_seed_sd_of_mean_delta": 0.001300309970784069,
+          "between_seed_min_mean_delta": 0.007125350140056023,
+          "between_seed_max_mean_delta": 0.009637605042016807,
+          "holm_adjusted_p": 0.38636136386361364,
+          "holm_significant_0_05": false
+        },
+        "Recall@10": {
+          "mean_delta": 0.0038894724556489254,
+          "mean_delta_percentage_points": 0.3889472455648925,
+          "bootstrap_95_ci": [
+            -0.011693218954248366,
+            0.01965912406629318
+          ],
+          "permutation_p": 0.6271372862713729,
+          "query_wins": 57,
+          "query_ties": 449,
+          "query_losses": 38,
+          "per_seed_mean_deltas": {
+            "0": -0.0006433823529411764,
+            "1": 0.009051120448179273,
+            "2": 0.0032606792717086836
+          },
+          "between_seed_sd_of_mean_delta": 0.0048777435143066246,
+          "between_seed_min_mean_delta": -0.0006433823529411764,
+          "between_seed_max_mean_delta": 0.009051120448179273,
+          "holm_adjusted_p": 1.0,
+          "holm_significant_0_05": false
+        },
+        "nDCG@10": {
+          "mean_delta": 0.00238231614872029,
+          "mean_delta_percentage_points": 0.238231614872029,
+          "bootstrap_95_ci": [
+            -0.0108188500102825,
+            0.015570837647818908
+          ],
+          "permutation_p": 0.7251274872512748,
+          "query_wins": 140,
+          "query_ties": 293,
+          "query_losses": 111,
+          "per_seed_mean_deltas": {
+            "0": 0.0024523561587426706,
+            "1": 0.004825691015428006,
+            "2": -0.0001310987280098024
+          },
+          "between_seed_sd_of_mean_delta": 0.0024791370156599887,
+          "between_seed_min_mean_delta": -0.0001310987280098024,
+          "between_seed_max_mean_delta": 0.004825691015428006,
+          "holm_adjusted_p": 1.0,
+          "holm_significant_0_05": false
+        },
+        "Hit@10": {
+          "mean_delta": 0.007352941176470588,
+          "mean_delta_percentage_points": 0.7352941176470588,
+          "bootstrap_95_ci": [
+            -0.009191176470588236,
+            0.024509803921568624
+          ],
+          "permutation_p": 0.40285971402859716,
+          "query_wins": 25,
+          "query_ties": 499,
+          "query_losses": 20,
+          "per_seed_mean_deltas": {
+            "0": 0.003676470588235294,
+            "1": 0.007352941176470588,
+            "2": 0.011029411764705883
+          },
+          "between_seed_sd_of_mean_delta": 0.0036764705882352945,
+          "between_seed_min_mean_delta": 0.003676470588235294,
+          "between_seed_max_mean_delta": 0.011029411764705883,
+          "holm_adjusted_p": 0.8057194280571943,
+          "holm_significant_0_05": false
+        }
+      }
+    },
+    {
+      "comparison": "adore_vs_b1w",
+      "system_a": "ADORE",
+      "system_b": "B1W",
+      "direction": "positive means A is better than B",
+      "query_groups": 544,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "metrics": {
+        "Final_Recall@60": {
+          "mean_delta": -0.0349016690009337,
+          "mean_delta_percentage_points": -3.49016690009337,
+          "bootstrap_95_ci": [
+            -0.058942248774509806,
+            -0.01189309056956118
+          ],
+          "permutation_p": 0.003999600039996,
+          "query_wins": 72,
+          "query_ties": 381,
+          "query_losses": 91,
+          "per_seed_mean_deltas": {
+            "0": -0.03265493697478991,
+            "1": -0.03155199579831933,
+            "2": -0.04049807422969188
+          },
+          "between_seed_sd_of_mean_delta": 0.004877902563914376,
+          "between_seed_min_mean_delta": -0.04049807422969188,
+          "between_seed_max_mean_delta": -0.03155199579831933,
+          "holm_adjusted_p": 0.015998400159984,
+          "holm_significant_0_05": true
+        },
+        "Recall@10": {
+          "mean_delta": -0.032066993464052285,
+          "mean_delta_percentage_points": -3.2066993464052285,
+          "bootstrap_95_ci": [
+            -0.05391161151960784,
+            -0.011121068218954254
+          ],
+          "permutation_p": 0.0035996400359964,
+          "query_wins": 68,
+          "query_ties": 393,
+          "query_losses": 83,
+          "per_seed_mean_deltas": {
+            "0": -0.028584558823529414,
+            "1": -0.028645833333333336,
+            "2": -0.03897058823529412
+          },
+          "between_seed_sd_of_mean_delta": 0.005978766947751523,
+          "between_seed_min_mean_delta": -0.03897058823529412,
+          "between_seed_max_mean_delta": -0.028584558823529414,
+          "holm_adjusted_p": 0.021597840215978402,
+          "holm_significant_0_05": true
+        },
+        "nDCG@10": {
+          "mean_delta": -0.027153002523493504,
+          "mean_delta_percentage_points": -2.7153002523493504,
+          "bootstrap_95_ci": [
+            -0.04450894279231728,
+            -0.010901735583301623
+          ],
+          "permutation_p": 0.0025997400259974,
+          "query_wins": 141,
+          "query_ties": 254,
+          "query_losses": 149,
+          "per_seed_mean_deltas": {
+            "0": -0.01728200431892193,
+            "1": -0.027638827730490968,
+            "2": -0.036538175521067626
+          },
+          "between_seed_sd_of_mean_delta": 0.00963727409283361,
+          "between_seed_min_mean_delta": -0.036538175521067626,
+          "between_seed_max_mean_delta": -0.01728200431892193,
+          "holm_adjusted_p": 0.0155984401559844,
+          "holm_significant_0_05": true
+        },
+        "Hit@10": {
+          "mean_delta": -0.03002450980392156,
+          "mean_delta_percentage_points": -3.002450980392156,
+          "bootstrap_95_ci": [
+            -0.053921568627450976,
+            -0.006127450980392156
+          ],
+          "permutation_p": 0.016298370162983702,
+          "query_wins": 32,
+          "query_ties": 451,
+          "query_losses": 61,
+          "per_seed_mean_deltas": {
+            "0": -0.025735294117647058,
+            "1": -0.029411764705882353,
+            "2": -0.034926470588235295
+          },
+          "between_seed_sd_of_mean_delta": 0.004626124041219823,
+          "between_seed_min_mean_delta": -0.034926470588235295,
+          "between_seed_max_mean_delta": -0.025735294117647058,
+          "holm_adjusted_p": 0.09779022097790221,
+          "holm_significant_0_05": false
+        }
+      }
+    }
+  ]
+}

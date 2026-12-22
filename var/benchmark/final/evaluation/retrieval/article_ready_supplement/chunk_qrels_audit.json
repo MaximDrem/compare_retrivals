@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "audit_type": "limited offline exact-text and qrels audit; no semantic duplicate inference",
+  "chunk_text_normalization": "Unicode casefold followed by whitespace collapse; punctuation retained",
+  "chunk_count": 5359,
+  "distinct_normalized_text_hashes": 5341,
+  "exact_duplicate_clusters": 11,
+  "chunks_in_exact_duplicate_clusters": 29,
+  "excess_copies_in_exact_duplicate_clusters": 18,
+  "exact_duplicates": [
+    {
+      "normalized_text_sha256": "1035e614c2f3a36e1b0a64df6bc6177a24a68d2eec8e965c60957fd9b033afbf",
+      "chunk_ids": [
+        "Приказ Минфина России от 15.05.2025 N 54н Порядок формирования информации по декомпозированным параметрам.md::chunk-00003",
+        "Приказ Минфина России от 15.05.2025 N 54н Порядок формирования информации по декомпозированным параметрам.md::chunk-00009"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "26bd7a76a46c8bb49c2da7edd48acc546e3de527c0f9c5e5ee97269bb37dc78b",
+      "chunk_ids": [
+        "ГОСТ_Р_71136_2023 Национальный стандарт методики расчета показателя.md::chunk-00056",
+        "ГОСТ_Р_71136_2023 Национальный стандарт методики расчета показателя.md::chunk-00078"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "2b3b12daf354b09221cff0888d8aa18505224c894e5fa9a8026bb3d042bf0cc8",
+      "chunk_ids": [
+        "Приказ Минфина России от 14.12.2018 № 270н (1).md::chunk-00002",
+        "Приказ Минфина России от 14.12.2018 № 270н (1).md::chunk-00005"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "89a11cca62fea8124ad826906eda46da1f7582425c0a8f6b2df101cc0a8c1bc4",
+      "chunk_ids": [
+        "Приказ Минфина России от 15.05.2025 N 54н Порядок формирования информации по декомпозированным параметрам.md::chunk-00002",
+        "Приказ Минфина России от 15.05.2025 N 54н Порядок формирования информации по декомпозированным параметрам.md::chunk-00008"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "9fbc414225a8f4c4e67c85bb41d52bf32e22aa11541f605b87b1af107fff2167",
+      "chunk_ids": [
+        "Приказ Минфина России от 14.09.2023 N 145н Об утверждении общих требований к формированию плана по достижению показателей ГП РФ.docx.md::chunk-00039",
+        "Приказ Минфина России от 14.09.2023 N 145н Об утверждении общих требований к формированию плана по достижению показателей ГП РФ.docx.md::chunk-00050"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "b6745ac0a02ca71e1010c395253e71f164198cb1ef45208f317a9407d61b5ef2",
+      "chunk_ids": [
+        "Бюджетный кодекс Российской Федерации от 31.07.1998 N145 (ред. 28.12.2025).md::chunk-00234",
+        "Бюджетный кодекс Российской Федерации от 31.07.1998 N145 (ред. 28.12.2025).md::chunk-00241",
+        "Бюджетный кодекс Российской Федерации от 31.07.1998 N145 (ред. 28.12.2025).md::chunk-00251"
+      ],
+      "copies": 3
+    },
+    {
+      "normalized_text_sha256": "c64107b18bcbc20af8a5e9ef9e2774fc54f2b8776c4bec6ed8c0459cbbb850aa",
+      "chunk_ids": [
+        "Постановление Правительства РФ от 26.05.2021 N 786 (ред. от 02.08.2025).md::chunk-00002",
+        "Постановление Правительства РФ от 26.05.2021 N 786 (ред. от 02.08.2025).md::chunk-00007"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "d291ae8508be0b487c6b4d03cd967011009401404a19429ae74ed519f50525dc",
+      "chunk_ids": [
+        "Стандарт Новые национальные проекты на период 2025-2030 годов. Приложение.md::chunk-00009",
+        "Стандарт Новые национальные проекты на период 2025-2030 годов. Приложение.md::chunk-00017"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "e2d296f748973021611140da32d0febdabe86391c8b5f2358e31420c05072b75",
+      "chunk_ids": [
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00027",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00068",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00080",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00095",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00134",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00156",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00210",
+        "Ед. план по достижению нац. целей развития РФ до 2030 года и на перспективу до 2036 года (утв. Правительством РФ).md::chunk-00215"
+      ],
+      "copies": 8
+    },
+    {
+      "normalized_text_sha256": "f567240490f70ffdf4382b296724c4fe7c0a22f67d1f314920f61bd8333c48ef",
+      "chunk_ids": [
+        "Приказ Минфина России от 14.09.2023 N 145н Об утверждении общих требований к формированию плана по достижению показателей ГП РФ.docx.md::chunk-00002",
+        "Приказ Минфина России от 14.09.2023 N 145н Об утверждении общих требований к формированию плана по достижению показателей ГП РФ.docx.md::chunk-00009"
+      ],
+      "copies": 2
+    },
+    {
+      "normalized_text_sha256": "f68ecb0f4fd0e167cb2fbdf4391e28554a13dddf3469b692339a1daecc2c28f4",
+      "chunk_ids": [
+        "Постановление Правительства РФ от 26.05.2021 N 786 (ред. от 02.08.2025).md::chunk-00001",
+        "Постановление Правительства РФ от 26.05.2021 N 786 (ред. от 02.08.2025).md::chunk-00006"
+      ],
+      "copies": 2
+    }
+  ],
+  "distinct_positive_qrel_chunk_ids": 475,
+  "chunks_not_in_any_positive_qrel": 4884,
+  "chunks_not_in_any_positive_qrel_fraction": 0.9113640604590408,
+  "qrel_marked_chunks_in_duplicate_clusters": 0,
+  "duplicate_clusters_with_asymmetric_qrel_coverage": 0,
+  "asymmetric_qrel_duplicate_clusters": [],
+  "legacy_duplicate_query_groups": 62,
+  "punctuation_split_groups": 4,
+  "punctuation_split_groups_with_identical_qrels": 4,
+  "duplicate_query_conflicts": 0,
+  "token_count_observed": {
+    "min": 31,
+    "max": 3060,
+    "below_60": 4,
+    "above_512": 1163,
+    "above_640": 59,
+    "above_4096": 0
+  },
+  "semantic_duplicates_assessed": false,
+  "semantic_duplicate_task": "Manual author review is required; embedding similarity alone is not evidence of semantic duplication.",
+  "scoring_consequence": "Chunks absent from positive qrels are treated as non-positive by the scorer. Incomplete pooling can underestimate systems that retrieve relevant but unjudged chunks."
+}

@@ -1,0 +1,586 @@
+{
+  "schema_version": 1,
+  "analysis_type": "predeclared exploratory sensitivity grid; no model selection and no confirmatory significance claims",
+  "grid_fixed_before_computation": [
+    0,
+    10,
+    20,
+    40,
+    60,
+    80,
+    100
+  ],
+  "primary_rrf_k_remains": 60,
+  "limit": 60,
+  "fusion": "existing reciprocal_rank_fusion with one-based ranks and canonical-ID deterministic ties",
+  "query_groups_per_seed": 544,
+  "stochastic_seeds": [
+    0,
+    1,
+    2
+  ],
+  "k60_matches_every_saved_hybrid_candidate_ranking": true,
+  "results_by_k": {
+    "0": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 544,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 544,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 543,
+          "groups_with_candidate_set_changed_from_primary_k60": 1
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 543.6666666666666,
+          "min": 543,
+          "max": 544
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.3333333333333333,
+          "min": 0,
+          "max": 1
+        }
+      },
+      "query_groups_per_seed": 544
+    },
+    "10": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 543,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 544,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 543,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 543.3333333333334,
+          "min": 543,
+          "max": 544
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "query_groups_per_seed": 544
+    },
+    "20": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 542,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 542,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 542,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 542.0,
+          "min": 542,
+          "max": 542
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "query_groups_per_seed": 544
+    },
+    "40": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 497,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 496,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 499,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 497.3333333333333,
+          "min": 496,
+          "max": 499
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "query_groups_per_seed": 544
+    },
+    "60": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 0,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 0,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 0,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "query_groups_per_seed": 544
+    },
+    "80": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 359,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 365,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 373,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 365.6666666666667,
+          "min": 359,
+          "max": 373
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "query_groups_per_seed": 544
+    },
+    "100": {
+      "seeds": {
+        "0": {
+          "query_groups": 544,
+          "recall_at_60": 0.9008972338935575,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 35,
+          "groups_with_lost_relevant": 33,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 21,
+          "macro_relevant_fraction_lost": 0.027805497198879554,
+          "groups_with_ranking_changed_from_primary_k60": 433,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "1": {
+          "query_groups": 544,
+          "recall_at_60": 0.9033482142857143,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 31,
+          "lost_from_mugi_group_chunk_pairs": 13,
+          "lost_from_mugi_dense_group_chunk_pairs": 19,
+          "macro_relevant_fraction_lost": 0.0287858893557423,
+          "groups_with_ranking_changed_from_primary_k60": 436,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        },
+        "2": {
+          "query_groups": 544,
+          "recall_at_60": 0.9037464985994398,
+          "relevant_group_chunk_pairs_lost_relative_to_union": 32,
+          "groups_with_lost_relevant": 30,
+          "lost_from_mugi_group_chunk_pairs": 14,
+          "lost_from_mugi_dense_group_chunk_pairs": 18,
+          "macro_relevant_fraction_lost": 0.02710084033613445,
+          "groups_with_ranking_changed_from_primary_k60": 435,
+          "groups_with_candidate_set_changed_from_primary_k60": 0
+        }
+      },
+      "across_seeds": {
+        "recall_at_60": {
+          "mean": 0.9026639822595706,
+          "min": 0.9008972338935575,
+          "max": 0.9037464985994398
+        },
+        "relevant_group_chunk_pairs_lost_relative_to_union": {
+          "mean": 33.0,
+          "min": 32,
+          "max": 35
+        },
+        "groups_with_lost_relevant": {
+          "mean": 31.333333333333332,
+          "min": 30,
+          "max": 33
+        },
+        "lost_from_mugi_group_chunk_pairs": {
+          "mean": 13.666666666666666,
+          "min": 13,
+          "max": 14
+        },
+        "lost_from_mugi_dense_group_chunk_pairs": {
+          "mean": 19.333333333333332,
+          "min": 18,
+          "max": 21
+        },
+        "macro_relevant_fraction_lost": {
+          "mean": 0.027897408963585436,
+          "min": 0.02710084033613445,
+          "max": 0.0287858893557423
+        },
+        "groups_with_ranking_changed_from_primary_k60": {
+          "mean": 434.6666666666667,
+          "min": 433,
+          "max": 436
+        },
+        "groups_with_candidate_set_changed_from_primary_k60": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "query_groups_per_seed": 544
+    }
+  },
+  "per_query_file": "rrf_sensitivity_per_query.jsonl"
+}

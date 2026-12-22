@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "article_entrypoint": "article_supplement.md",
+  "derived_analysis": true,
+  "new_independent_experiment": false,
+  "primary_rrf_k": 60,
+  "query_groups": 544,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "raw_artifact_manifest": "raw_artifact_manifest.json",
+  "checksums": "SHA256SUMS",
+  "checksum_file_excludes_itself": true,
+  "external_held_out_test_created": false
+}
