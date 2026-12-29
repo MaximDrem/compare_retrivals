@@ -7,8 +7,9 @@ from pathlib import Path
 import yaml
 
 from retrieval_eval.article_supplement import (
+    ANALYSIS_RELATIVE,
     BENCHMARK_RELATIVE,
-    LEGACY_RELATIVE,
+    DEDUPLICATED_REPORT_NAME,
     METRIC_NAMES,
     PRIMARY_FULL_SYSTEM_NAMES,
     PRIMARY_RRF_K,
@@ -56,64 +57,36 @@ def _copy_analysis_inputs(root: Path, output: Path, source_manifest: dict) -> di
     manifests = output / "manifests"
     configs = manifests / "configs"
     configs.mkdir(parents=True)
-    for run_id, record in source_manifest["run_lineage"].items():
-        run_dir = root / record["path"]
-        _write_sanitized_json(root, run_dir / "manifest.json", manifests / f"{run_id}.manifest.json")
-        _write_sanitized_config(root, run_dir / "config.yaml", configs / f"{run_id}.yaml")
-    for run_id, record in source_manifest["composite_components"].items():
-        run_dir = root / record["path"]
-        _write_sanitized_json(root, run_dir / "manifest.json", manifests / f"{run_id}.manifest.json")
-        _write_sanitized_config(root, run_dir / "config.yaml", configs / f"{run_id}.yaml")
+    for collection in (source_manifest["run_lineage"], source_manifest["composite_components"]):
+        for run_id, record in collection.items():
+            run_dir = root / record["path"]
+            _write_sanitized_json(root, run_dir / "manifest.json", manifests / f"{run_id}.manifest.json")
+            _write_sanitized_config(root, run_dir / "config.yaml", configs / f"{run_id}.yaml")
     _write_sanitized_config(root, root / "configs/retrieval_eval.yaml", configs / "retrieval_eval.yaml")
-    legacy = root / LEGACY_RELATIVE
     _write_sanitized_json(root, root / BENCHMARK_RELATIVE / "manifest.json", manifests / "benchmark_manifest.json")
-    _write_sanitized_json(root, legacy / "legacy544_report/protocol_manifest.json", manifests / "legacy544_protocol_manifest.json")
     derived = output / "derived_inputs"
     derived.mkdir()
-    direct_json = {
-        "full_metrics.json": legacy / "legacy544_report/full_metrics.json",
-        "legacy_groups.json": legacy / "legacy_groups.json",
-        "benchmark_integrity.json": legacy / "benchmark_integrity.json",
-        "adore_retry_analysis.json": legacy / "adore_retry_analysis.json",
-        "smoke_full_comparison.json": legacy / "smoke_full_comparison.json",
-        "seed_metrics.json": legacy / "legacy544_stochastic_aggregate/seed_metrics.json",
-        "strict_adore_sensitivity.json": legacy / "strict_adore_sensitivity/paired_statistics.json",
-    }
-    for name, source in direct_json.items():
-        _write_sanitized_json(root, source, derived / name)
-    stats = derived / "paired_statistics"
-    stats.mkdir()
-    for name in ("paired_statistics.json", "statistics_input.jsonl", "paired_per_seed.jsonl", "query_effects.jsonl"):
-        source = legacy / "paired_statistics" / name
-        text = source.read_text(encoding="utf-8")
-        text = text.replace(str(root.resolve()) + "/", "")
-        (stats / name).write_text(text, encoding="utf-8")
+    original = root / ANALYSIS_RELATIVE
+    for name in ("benchmark_integrity.json", "adore_retry_analysis.json", "smoke_full_comparison.json"):
+        _write_sanitized_json(root, original / name, derived / name)
     code = output / "analysis_code"
     code.mkdir()
-    for name in ("article_supplement.py", "article_supplement_report.py"):
+    for name in ("deduplicated_scoring.py", "article_supplement.py", "article_supplement_report.py"):
         source = root / "src/retrieval_eval" / name
         (code / name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-    for name in ("test_article_supplement.py", "test_paired_statistics.py"):
+    for name in ("test_deduplicated_scoring.py", "test_article_supplement.py", "test_paired_statistics.py"):
         source = root / "tests" / name
         (code / f"{name}.txt").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-    raw_records = []
-    for collection in (source_manifest["run_lineage"], source_manifest["composite_components"]):
-        for record in collection.values():
-            if record["role"] == "derived legacy544 representative scoring":
-                continue
-            raw_records.append(record)
-    supplementary = legacy / "legacy544_stochastic_aggregate/paired_per_query_comparisons.jsonl"
+    raw_records = [
+        record
+        for collection in (source_manifest["run_lineage"], source_manifest["composite_components"])
+        for record in collection.values()
+    ]
     raw_manifest = {
         "schema_version": 1,
         "publication_policy": "not included automatically; retrieve by source run ID and repository-relative path under the authors' local archive",
         "source_runs": raw_records,
-        "additional_local_artifacts_not_included": [
-            {
-                "source_run_id": "legacy544_stochastic_aggregate",
-                "role": "supplementary 36-pair raw same-seed deltas; no confirmatory inference",
-                **_record(root, supplementary),
-            }
-        ],
+        "additional_local_artifacts_not_included": [],
         "excluded_content": [
             "full predictions.jsonl and traces.jsonl",
             "per-query source-run artifacts already represented by derived analyses",
@@ -260,9 +233,9 @@ def _provenance(root: Path, output: Path, source_manifest: dict) -> dict:
             if manifest.get("component_source_sha256") is not None
         },
         "derived_vs_original": {
-            "original_full_runs": "548 intermediate punctuation-sensitive groups; raw model calls, predictions, traces and rankings were produced there",
-            "legacy544_runs": "derived scoring-only representative reuse with union qrels and no new LLM calls",
-            "article_ready_supplement": "second-order offline diagnostics over saved legacy544 predictions and statistics; no new independent experiment",
+            "original_full_runs": "548 punctuation-sensitive groups; raw model calls, predictions, traces and rankings were produced there and remain unchanged",
+            "deduplicated544_metrics_latency": "one derived JSON report computed directly from original-run predictions and traces; no scoring run directories are created",
+            "article_ready_supplement": "offline diagnostics over original-run rankings and the single deduplicated report; no new independent experiment",
         },
     }
     write_json(output / "reproducibility_manifest.json", result)
@@ -296,6 +269,18 @@ This document describes the frozen artifacts used by the restored **544-answerab
 
 The benchmark is frozen at `2026-11-24`, version `v3.1`, with 65 documents and 5,359 chunks. The frozen questions/coverage/qrels/evidence SHA-256 values and the git commit are in `input_integrity.json`. The semantic corpus hash is distinct from the pickle file hash. Original document names, source-file and cleaned-Markdown hashes, unambiguous filename dates and per-document chunk counts are in `document_inventory.csv`.
 
+## Происхождение корпуса, вопросов и способ аннотации
+
+Следующие сведения подтверждены пользователем и дополняют описание, восстановленное из сохранённых artifacts.
+
+Корпус исследования включает 65 нормативных правовых актов, полученных из открытых источников и актуальных на момент формирования набора в сентябре 2026 года. Документы были преобразованы в 5 359 фрагментов с сохранением структуры нормативного текста и устойчивых идентификаторов фрагментов.
+
+Исходный набор содержит 630 вопросов, собранных вручную от экспертов предметной области. Для оценки retrieval использовались chunk-level relevance judgments: связи между вопросами и релевантными фрагментами документов.
+
+Построение qrels выполнялось с использованием LLM для формирования и оценки кандидатов, с последующим ручным аудитом evidence и покрытия вопросов. На этапах проверки выполнялись пересмотр кандидатов, уточнение покрытия и дополнительный поиск evidence для вопросов без первоначальной разметки. После фильтрации и группировки вариантов вопросов итоговая оценка проводилась на 544 answerable query groups и 1 047 положительных qrels.
+
+Разметка выполнялась с использованием LLM и ручного аудита и не является независимой двойной человеческой разметкой с измеренным межаннотаторским согласием. Неоценённые фрагменты не считаются доказанно нерелевантными, однако при вычислении метрик учитываются только положительные qrels, поэтому неполнота pooling может влиять на оценку retrieval.
+
 ## Corpus and actual chunker
 
 The operative implementation is `structural-hybrid-jina-token-v3` in `src/indexing/chunker.py`; the saved chunks were not rebuilt for this supplement.
@@ -321,18 +306,18 @@ The document table does not infer an official URL or official publication date f
 | Sufficient / partial / insufficient coverage | {counts['coverage_sufficient']} / {counts['coverage_partial']} / {counts['coverage_insufficient']} |
 | Answerable / unresolved question status | {counts['question_status_answerable']} / {counts['question_status_unresolved']} |
 | Rows in unresolved review file | {counts['unresolved_review_rows']} |
-| Legacy normalized groups over all rows | {counts['normalized_query_groups_all_rows']} |
+| Deduplicated normalized groups over all rows | {counts['normalized_query_groups_all_rows']} |
 | No-positive-qrel normalized groups | {counts['normalized_query_groups_without_positive_qrels']} |
 | Answerable scoring groups | {counts['answerable_scoring_groups']} |
-| Intermediate current-whitespace answerable groups | {counts['current_whitespace_answerable_groups']} |
+| Original 548-group execution scope | {counts['current_whitespace_answerable_groups']} |
 
-The operative legacy normalization is `re.sub(r"[^a-zа-яё0-9]+", " ", text.casefold()).strip()`. The first question row in each group supplies the representative query. Positive qrels are combined per chunk by maximum relevance across variants.
+The operative deduplicated normalization is `re.sub(r"[^a-zа-яё0-9]+", " ", text.casefold()).strip()`. The first question row in each group supplies the representative query. Positive qrels are combined per chunk by maximum relevance across variants.
 
-**The values 630 → 617 → 556 → 544 are not a simple sequential row filter.** All 630 rows produce 556 normalized groups; separately, 617 rows have positive qrels and 13 do not. Twelve of the 556 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file contains 15 partial-but-answerable rows plus 13 insufficient/unresolved rows, so 28 is not the number excluded from scoring. The intermediate 548-group protocol is development history, not an additional experiment.
+**The values 630 → 617 → 556 → 544 are not a simple sequential row filter.** All 630 rows produce 556 normalized groups; separately, 617 rows have positive qrels and 13 do not. Twelve of the 556 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file contains 15 partial-but-answerable rows plus 13 insufficient/unresolved rows, so 28 is not the number excluded from scoring. The 548 groups are the original execution scope; 544 is the offline deduplicated scoring scope, not an additional retrieval experiment.
 
-Four current punctuation-sensitive clusters are merged by legacy normalization. Their question IDs, variants and identical-qrels checks are in `question_group_flow.json`; all four have identical qrels across the split current groups, and `duplicate_query_conflicts=0`.
+Four current punctuation-sensitive clusters are merged by deduplicated normalization. Their question IDs, variants and identical-qrels checks are in `question_group_flow.json`; all four have identical qrels across the split current groups, and `duplicate_query_conflicts=0`.
 
-The origin and collection period of the questions are not established by the frozen final artifacts and are listed in `AUTHOR_INPUT_REQUIRED.md`.
+Происхождение вопросов описано выше. Дата сбора вопросов, число экспертов и их точная квалификация не указываются без дополнительного подтверждения и перечислены в `AUTHOR_INPUT_REQUIRED.md`.
 
 ## Qrels construction and review ledger
 
@@ -353,7 +338,7 @@ The frozen benchmark manifest supports the following arithmetic:
 
 The final-review ledger also records {construction['final_review_rejected_original']} rejected original candidates. The no-GT review contains {construction['reviewed_no_gt_candidate_pairs']} reviewed candidate pairs: {construction['accepted_no_gt_pairs']} accepted and {construction['rejected_no_gt_pairs']} rejected. Accepted no-GT pairs comprise {construction['accepted_no_gt_relevance_2']} relevance-2 and {construction['accepted_no_gt_relevance_1']} relevance-1 pairs. Final qrels contain {construction['relevance_1']} relevance-1 and {construction['relevance_2']} relevance-2 rows.
 
-Only the following steps are asserted because they are visible in the saved artifacts:
+The artifact-derived ledger supports the following specific steps; the overall LLM-assisted process and manual audit confirmed by the user are described above:
 
 1. coverage review and removal of {construction['coverage_removed']} batch pairs;
 2. recovery of {construction['recovery_added']} pairs;
@@ -371,7 +356,7 @@ There are {evidence['qrel_pairs']} qrel pairs and {evidence['evidence_pairs']} m
 
 The limited offline audit normalizes chunk text by Unicode casefolding and whitespace collapse, retains punctuation, and hashes the normalized text. It finds {audit['exact_duplicate_clusters']} exact normalized-text duplicate clusters containing {audit['chunks_in_exact_duplicate_clusters']} chunks ({audit['excess_copies_in_exact_duplicate_clusters']} excess copies). {audit['duplicate_clusters_with_asymmetric_qrel_coverage']} duplicate clusters have qrels on only a subset of their copies. Full IDs are in `chunk_qrels_audit.json`.
 
-There are {audit['legacy_duplicate_query_groups']} legacy groups with more than one question row. The four punctuation-split groups all have identical qrels; no duplicate-query relevance conflict was found.
+There are {audit['deduplicated_duplicate_query_groups']} deduplicated groups with more than one question row. The four punctuation-split groups all have identical qrels; no duplicate-query relevance conflict was found.
 
 Of 5,359 chunks, {audit['chunks_not_in_any_positive_qrel']} ({audit['chunks_not_in_any_positive_qrel_fraction']:.2%}) do not occur in any positive qrel. The scorer treats chunks outside positive qrels as non-positive. Consequently, incomplete pooling can underestimate a system that finds relevant but unjudged fragments. This is a limitation of the evaluation, not evidence that all such chunks are irrelevant.
 
@@ -382,28 +367,38 @@ No embedding-similarity result is presented as proof of semantic duplication. A 
 def _author_input() -> str:
     return """# Author input required
 
-The saved artifacts are sufficient for the frozen 544-group scoring and the reported offline diagnostics, but not for the following publication metadata or historical reconstruction. These items must not be inferred from folder names, pack counts, model prompts or result metrics.
+Этот файл разделяет сведения, подтверждённые пользователем, и остающиеся ограничения. Неподтверждённые детали не следует выводить из названий файлов, числа annotation packs, model prompts или метрик.
 
-## Questions and annotation
+## Resolved: сведения, подтверждённые пользователем
 
-1. **Question origin and collection period:** provide the provenance of the original questions, collection dates/period, inclusion criteria and any respondent/user population. The preserved `source_row` and workbook linkage do not establish these facts.
-2. **Annotator count and qualification:** provide the number of annotators/reviewers, roles, training and domain qualifications. The four annotation-pack preparation partitions are not evidence of four human annotators.
-3. **Annotation instructions:** supply the actual instructions and decision rules for relevance 1/2, sufficient/partial/insufficient coverage, multi-chunk evidence, adversarial review and no-GT review. Do not substitute the retrieval system's ADORE judge prompt for a dataset-annotation rubric.
-4. **Independence and repetition:** state whether annotations were independent, duplicated/blinded, and which stages used single or repeated review.
-5. **Inter-annotator agreement:** provide the applicable statistic, unit, sample and value, or state that it was not measured.
-6. **Disagreement resolution:** provide adjudication and conflict-resolution procedures.
-7. **Full retrieval pooling:** identify every retriever, run, depth, query variant, deduplication rule and reviewer workload used to construct each annotation pool, including coverage removal, recovery, final review, adversarial queries and no-GT candidates. Aggregate arithmetic in the frozen manifest cannot reconstruct missing candidate/rejected-pair archives or historical pools.
+См. согласованное описание в [dataset_construction.md](dataset_construction.md).
 
-## Documents and duplicates
+- **Источник корпуса — resolved:** 65 нормативных правовых актов получены из открытых источников. Это не утверждение о подтверждённом официальном URL для каждого документа.
+- **Дата формирования корпуса — resolved:** документы были актуальны на момент формирования набора в сентябре 2026 года.
+- **Происхождение вопросов — resolved:** 630 вопросов собраны вручную от экспертов предметной области. Дата сбора вопросов и число экспертов этим не устанавливаются.
+- **Способ аннотации — resolved:** LLM использовались для формирования и оценки кандидатов, после чего выполнялся ручной аудит evidence и покрытия вопросов, пересмотр кандидатов и дополнительный поиск evidence. Ручной аудит не описывается как независимая повторная разметка всех qrels.
 
-8. **Official document provenance:** for every row of `document_inventory.csv`, confirm the official source URL, official publication date and authoritative revision. Filename dates and generic links embedded in parsed text are not sufficient confirmation.
-9. **Manual duplicate review:** review the exact normalized-text clusters in `chunk_qrels_audit.json`, decide whether overlap/header augmentation or true duplicate content explains them, and check their qrel coverage. If semantic near-duplicates are claimed, define a manual review protocol and inspect candidate pairs; embedding similarity by itself is not proof of semantic duplication.
+## Оставшиеся ограничения и открытые сведения
 
-## Reproducibility metadata
+### Вопросы и аннотация
 
-10. **Qwen upstream checkpoint:** confirm the upstream repository/distribution and immutable source revision for the local GGUF. The package already records the exact filename, byte size and SHA-256.
-11. **Dense-Jina context limit:** confirm the effective maximum sequence/context setting used for document/index and query encoding if it was explicitly configured. The saved retrieval configuration pins the reranker to 32,768 tokens but does not explicitly pin a separate dense-encoder context value.
-12. **Unavailable historical annotation artifacts:** if complete replay of annotation construction is required, supply the original candidate pools, rejected pairs, per-review decisions and reviewer records. Their absence does not block offline scoring from the frozen final qrels, but blocks claims about annotation-pool recall or false-negative rates.
+1. **Число экспертов и точная квалификация:** требуются число участников, их роли, обучение и точная предметная квалификация. Число annotation-pack partitions не является доказательством числа экспертов или аннотаторов.
+2. **Период сбора вопросов:** дата или период сбора вопросов не подтверждены и не должны выводиться из даты формирования корпуса или даты frozen benchmark.
+3. **Детальная инструкция аннотации:** остаются открытыми полные decision rules для relevance 1/2, sufficient/partial/insufficient coverage, multi-chunk evidence, adversarial review и no-GT review. ADORE judge prompt не является инструкцией разметки датасета.
+4. **Независимая двойная разметка и inter-annotator agreement:** независимая двойная человеческая разметка с измеренным межаннотаторским согласием отсутствует. Не следует приписывать ручному аудиту независимость, повторное аннотирование всех qrels или измеренное agreement.
+5. **Разрешение споров:** детальные правила adjudication и разрешения разногласий не подтверждены.
+6. **Исторические pooling archives:** полный перечень retriever/run/depth/query variants, deduplication rules, reviewer workloads, candidate pools, rejected pairs и per-review decisions не сохранён в пакете. Aggregate arithmetic не восстанавливает эти archives и не позволяет оценивать annotation-pool recall или false-negative rate.
+
+### Документы и duplicates
+
+7. **Официальные URL по каждому документу:** для каждой строки `document_inventory.csv` остаются открытыми официальный URL, официальная дата публикации и подтверждение авторитетной revision. Filename dates и generic links в parsed text не являются таким подтверждением.
+8. **Ручной semantic-duplicate review:** необходимо вручную проверить exact normalized-text clusters из `chunk_qrels_audit.json`, их объяснение и qrel coverage. Для semantic near-duplicates нужен отдельный review protocol; embedding similarity сама по себе не доказывает семантическое дублирование.
+
+### Reproducibility и внешняя проверка
+
+9. **Upstream revision Qwen GGUF:** требуется upstream repository/distribution и immutable source revision локального GGUF. Filename, byte size и SHA-256 уже зафиксированы.
+10. **Dense-Jina max context:** требуется явно подтвердить effective maximum sequence/context для document/index и query encoding, если этот параметр задавался. Saved config фиксирует reranker context 32,768 tokens, но не отдельный dense-encoder context.
+11. **Независимый external held-out test:** отсутствует. Группы из уже оценённого набора не должны переупаковываться как новый external test.
 """
 
 
@@ -486,6 +481,46 @@ Code inspection confirms that the runner passes `group.query` (the original repr
 """
 
 
+def _latency_article(report: dict) -> str:
+    lines = [
+        "| System | Retrieval mean, s | Rerank mean, s | Total mean, s | Total p50, s | Total p95, s | Total max, s |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for name in PRIMARY_FULL_SYSTEM_NAMES:
+        row = report["systems"][name]
+        if row["mode"] == "single_deterministic_run":
+            latency = row["latency_ms"]
+            values = {
+                field: {statistic: latency[field][statistic] for statistic in ("mean", "p50", "p95", "max")}
+                for field in ("retrieval", "rerank", "total")
+            }
+        else:
+            latency = row["aggregate"]["latency_ms"]
+            values = {
+                field: {
+                    statistic: latency[field][statistic]["mean"]
+                    for statistic in ("mean", "p50", "p95", "max")
+                }
+                for field in ("retrieval", "rerank", "total")
+            }
+        lines.append(
+            f"| {'ADORE-retry2' if name == 'ADORE' else name} "
+            f"| {values['retrieval']['mean'] / 1000:.6f} "
+            f"| {values['rerank']['mean'] / 1000:.6f} "
+            f"| {values['total']['mean'] / 1000:.6f} "
+            f"| {values['total']['p50'] / 1000:.6f} "
+            f"| {values['total']['p95'] / 1000:.6f} "
+            f"| {values['total']['max'] / 1000:.6f} |"
+        )
+    table = "\n".join(lines)
+    return f"""### Deduplicated per-query latency on 544 groups
+
+{table}
+
+Values are computed directly from the original 548-group run traces after selecting one representative for each of the final 544 groups. For stochastic systems, cells are means of the three per-seed statistics; seeds are not pooled into 1,632 independent query rows. The p95 statistic uses the same nearest-rank definition as the original runner. These are per-query latency distributions, **not wall-clock time for an independently executed 544-group run**. Queueing and reranker-lock waiting remain included, and original run wall-clock stays attached to the 548-group execution scope. Full per-seed values for retrieval, retrieval-own, retrieval-source, rerank and total are in `deduplicated544_metrics_latency.json`.
+"""
+
+
 def _statistics_article(stats: dict, paired: dict) -> str:
     labels = {
         "dense_integration_query2doc": "Query2doc-Dense − Query2doc",
@@ -516,13 +551,13 @@ Effects are first formed within each seed and query group, then averaged across 
 
 Independent code recomputation matched saved effects, bootstrap intervals, raw permutation p-values and Holm adjustments. Maximum absolute errors: effects {errors['per_seed_and_query_effects']:.3g}; CI {errors['bootstrap_ci']:.3g}; raw p {errors['raw_permutation_p']:.3g}; Holm p {errors['holm_adjusted_p']:.3g}. A synthetic reference test distinguishes correct seed averaging from treating seed-query rows as independent; see `statistical_audit.json` and `analysis_code/test_paired_statistics.py.txt`.
 
-The pre-existing exploratory `smoke_full_comparison.json` differs from `full_metrics.json` by less than 5e-9 for Hybrid and MuGI-Dense Recall@60. Both source artifacts are preserved; primary tables use `full_metrics.json`, the values agree at four decimal places, and any discrepancy above 1e-8 fails the audit. This numerical discrepancy does not affect the confirmatory recomputation.
+The original exploratory `smoke_full_comparison.json` retains its 548-group execution scope. The separate `deduplicated544_metrics_latency.json` report provides the final 544-group values directly from the original runs; the two scopes are not mixed or treated as separate retrieval experiments.
 
 The 36-pair supplementary file contains 58,752 raw same-seed/group differences among the nine stochastic systems, with no supplementary CI or p-value family. It is not used for confirmatory claims. RRF sensitivity, smoke/full contrasts, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary pairwise differences are exploratory. No new external held-out test was created from evaluated groups.
 """
 
 
-def _article_supplement(flow: dict, audit: dict, mechanism_text: str, reranker_text: str, statistics_text: str, repro: dict) -> str:
+def _article_supplement(flow: dict, audit: dict, mechanism_text: str, reranker_text: str, latency_text: str, statistics_text: str, repro: dict) -> str:
     counts = flow["counts"]
     return f"""# Article-ready supplementary analysis
 
@@ -532,23 +567,31 @@ This package is an **offline supplement to the existing full runs**, not a new i
 
 ## Dataset summary
 
-The frozen corpus contains 65 documents and 5,359 chunks. There are {counts['question_rows']} question rows: {counts['question_rows_with_positive_qrels']} with positive qrels and {counts['question_rows_without_positive_qrels']} without. Coverage labels are {counts['coverage_sufficient']} sufficient, {counts['coverage_partial']} partial and {counts['coverage_insufficient']} insufficient. All rows yield {counts['normalized_query_groups_all_rows']} legacy normalized groups; {counts['normalized_query_groups_without_positive_qrels']} no-positive-qrel groups are not scored, leaving **{counts['answerable_scoring_groups']} answerable scoring groups**. Rows and normalized groups are not interchangeable, and this is not a simple 630→617→556→544 sequential filter.
+The frozen corpus contains 65 documents and 5,359 chunks. There are {counts['question_rows']} question rows: {counts['question_rows_with_positive_qrels']} with positive qrels and {counts['question_rows_without_positive_qrels']} without. Coverage labels are {counts['coverage_sufficient']} sufficient, {counts['coverage_partial']} partial and {counts['coverage_insufficient']} insufficient. All rows yield {counts['normalized_query_groups_all_rows']} deduplicated normalized groups; {counts['normalized_query_groups_without_positive_qrels']} no-positive-qrel groups are not scored, leaving **{counts['answerable_scoring_groups']} answerable scoring groups**. Rows and normalized groups are not interchangeable, and this is not a simple 630→617→556→544 sequential filter.
 
-The final 1,047 qrels comprise 944 relevance-2 and 103 relevance-1 pairs, each with matching evidence. Exact normalized-text duplicates and unjudged chunks are quantified in `chunk_qrels_audit.json`; {audit['chunks_not_in_any_positive_qrel']} chunks have no positive qrel. Incomplete pooling may underestimate systems that retrieve relevant but unjudged chunks. Annotation provenance, full historical pooling and official document metadata that are not present in artifacts remain in `AUTHOR_INPUT_REQUIRED.md`.
+Корпус включает 65 нормативных правовых актов из открытых источников, актуальных на момент формирования набора в сентябре 2026 года. Документы преобразованы в 5 359 фрагментов с сохранением структуры нормативного текста и устойчивых идентификаторов. Исходные 630 вопросов собраны вручную от экспертов предметной области. Chunk-level qrels строились с использованием LLM для формирования и оценки кандидатов и последующего ручного аудита evidence и покрытия, включая пересмотр кандидатов и дополнительный поиск evidence. Итоговая оценка использует 544 answerable query groups и 1 047 положительных qrels.
+
+The final 1,047 qrels comprise 944 relevance-2 and 103 relevance-1 pairs, each with matching evidence. Exact normalized-text duplicates and unjudged chunks are quantified in `chunk_qrels_audit.json`; {audit['chunks_not_in_any_positive_qrel']} chunks have no positive qrel.
+
+Разметка выполнялась с использованием LLM и ручного аудита и не является независимой двойной человеческой разметкой с измеренным межаннотаторским согласием. Неоценённые фрагменты не считаются доказанно нерелевантными, однако при вычислении метрик учитываются только положительные qrels, поэтому неполнота pooling может влиять на оценку retrieval.
+
+Точное число и квалификация экспертов, полный исторический pooling и официальные URL по каждому документу остаются в `AUTHOR_INPUT_REQUIRED.md`.
 
 {mechanism_text}
 
 {reranker_text}
 
+{latency_text}
+
 {statistics_text}
 
 ## Reproducibility and limitations
 
-`REPRODUCIBILITY.md` records the analysis git commit (`{repro['git_commit_at_supplement_analysis']}`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted full run and derived legacy544 run by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
+`REPRODUCIBILITY.md` records the analysis git commit (`{repro['git_commit_at_supplement_analysis']}`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
 
-The original full runs used 548 intermediate punctuation-sensitive groups. Legacy544 scoring reuses saved representative predictions and per-chunk maximum union qrels; it is derived scoring, not a fresh strict stochastic execution. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
+The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
 
-There is **no independent external held-out test**. The benchmark is Russian and domain-specific; model/prompt development and smoke runs used the same domain. Query-group independence is approximate because semantically related groups may remain. The current audit is limited to exact normalized-text duplication; no semantic duplicate claim is made. Unjudged chunks are scored as non-positive, so incomplete pooling can bias recall downward. Source/period of question collection, annotator qualifications, independence/agreement, adjudication, full annotation pooling and official document sources remain author-input blockers for a complete methods report.
+There is **no independent external held-out test**. The benchmark is Russian and domain-specific; model/prompt development and smoke runs used the same domain. Query-group independence is approximate because semantically related groups may remain. The current audit is limited to exact normalized-text duplication; no semantic duplicate claim is made. Unjudged chunks are scored as non-positive, so incomplete pooling can bias recall downward. Точное число и квалификация экспертов, дата сбора вопросов, детальные правила аннотации и разрешения споров, полный исторический pooling и официальные URL по каждому документу остаются открытыми для полного методологического описания.
 """
 
 
@@ -564,7 +607,7 @@ def _reproducibility(repro: dict) -> str:
 ## Analysis identity and scope
 
 - Supplement analysis git commit: `{repro['git_commit_at_supplement_analysis']}`.
-- Primary scoring: 544 legacy punctuation-stripped answerable groups; seeds 0/1/2; no run limit; unique-query macro metrics.
+- Primary scoring: 544 deduplicated punctuation-stripped answerable groups; seeds 0/1/2; no run limit; unique-query macro metrics.
 - This supplement is derived offline analysis, not a new independent experiment. No LLM, full retrieval, ADORE, embedding or reranker calls were executed.
 - Historical full runs may have different git revisions and dirty states. Their run-specific source hashes are in `reproducibility_manifest.json` and sanitized manifests; the supplement commit is not misrepresented as the original execution commit.
 - Accepted ADORE seed0 is the disclosed retry2 composite. Strict and replacement component manifests and hashes are retained separately.
@@ -625,16 +668,26 @@ Jina dense encoding uses `task=retrieval`, query prompt `query`, index document 
 ## Original versus derived artifacts
 
 1. **Original full runs:** 548 intermediate groups; contain original model calls, predictions, traces, raw responses and latency. They remain local and are listed with run IDs, relative paths, sizes and hashes in `raw_artifact_manifest.json`.
-2. **Legacy544 derived runs:** representative prediction reuse with union qrels and zero new LLM calls. Their sanitized manifests/configs and report inputs are included under `manifests/` and `derived_inputs/`.
+2. **Deduplicated metrics/latency:** one JSON report computed directly from the original runs with representative prediction reuse, union qrels and zero new LLM calls. No derived run directories, copied predictions or copied traces are created.
 3. **This supplement:** document inventory, question/qrels/chunk audits, Hybrid/RRF and pre/post-reranker per-query/aggregate diagnostics, and independent statistical verification. These are newly derived analysis artifacts, not new systems or fresh full runs.
 
 ## Commands
 
-Rebuild this supplement into a **new empty destination** from the repository root:
+Compute the single 544-group report directly from the original 548-group runs, then rebuild this supplement into a **new empty destination**. The scoring command writes one file, requires an existing parent directory and creates no run directories:
 
 ```bash
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src venv/bin/python -m retrieval_eval.deduplicated_scoring \\
+  --config configs/retrieval_eval.yaml \\
+  --deterministic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_deterministic \\
+  --stochastic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_stochastic_seed0 \\
+  --stochastic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed1 \\
+  --stochastic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed2 \\
+  --output var/benchmark/final/evaluation/retrieval/deduplicated544_metrics_latency_rebuilt.json
+
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src venv/bin/python -m retrieval_eval.article_supplement \\
-  --root . --output var/benchmark/final/evaluation/retrieval/article_ready_supplement_rebuilt
+  --root . \\
+  --deduplicated-report var/benchmark/final/evaluation/retrieval/deduplicated544_metrics_latency_rebuilt.json \\
+  --output var/benchmark/final/evaluation/retrieval/article_ready_supplement_rebuilt
 ```
 
 Run tests:
@@ -657,29 +710,7 @@ JAVA_HOME="$PWD/jdk21" PATH="$PWD/jdk21/bin:$PATH" PYTHONPATH=src venv/bin/pytho
   --run-prefix NEW_FULL_RUN_PREFIX
 ```
 
-Legacy544 representative rescoring, seed aggregation and primary inference can be rerun from saved full-run artifacts without model calls. The following paths assume a new derived root `var/benchmark/final/evaluation/retrieval/legacy544_rebuilt`; do not point them at the existing primary analysis:
-
-```bash
-PYTHONPATH=src venv/bin/python -m retrieval_eval.legacy_grouping \\
-  --config configs/retrieval_eval.yaml \\
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_deterministic \\
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_stochastic_seed0 \\
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed1 \\
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed2 \\
-  --output-root var/benchmark/final/evaluation/retrieval/legacy544_rebuilt
-
-PYTHONPATH=src venv/bin/python -m retrieval_eval.seed_aggregate \\
-  --run-dir var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_retry2_stochastic_seed0 \\
-  --run-dir var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_stochastic_seed1 \\
-  --run-dir var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_stochastic_seed2 \\
-  --output var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/stochastic_aggregate
-
-PYTHONPATH=src venv/bin/python -m retrieval_eval.paired_statistics \\
-  --input var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/stochastic_aggregate/per_query_by_seed.jsonl \\
-  --deterministic-per-query var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_deterministic/per_query_metrics.jsonl \\
-  --output var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/paired_statistics \\
-  --bootstrap-samples 10000 --permutation-samples 10000
-```
+Primary seven-comparison inference and the supplementary pairwise aggregate are rebuilt by `retrieval_eval.article_supplement` from the same single report. No `seed_aggregate` output root or scoring run directory is required.
 
 Exact source IDs, component policies and hashes are in the manifests; do not substitute another run silently. Full-run reproduction additionally requires the pinned local model/runtime and is not bitwise guaranteed merely by fixed seeds.
 
@@ -702,7 +733,7 @@ Confirmatory scope is restricted to the seven predefined comparisons, with `Fina
 
 The synthetic reference test named in `statistical_audit.json` demonstrates that the implemented seed-averaging produces different inference from an incorrect seed-query pseudoreplication analysis on known data. Full numerical tolerances and source hashes are in `statistical_audit.json`.
 
-The existing exploratory smoke/full JSON differs from the primary full report by less than 5e-9 for Hybrid and MuGI-Dense Recall@60. The source is unchanged, both values round identically to four decimals, and primary claims use `full_metrics.json`; a discrepancy above 1e-8 fails the audit. Exact values are recorded in `statistical_audit.json`.
+The original smoke/full artifact retains its 548-group execution scope. Final 544-group quality and representative-subset latency come from the single direct report, not from scoring run directories.
 """
 
 
@@ -730,16 +761,17 @@ def write_publication_files(root: Path, output: Path, source_manifest: dict) -> 
     sensitivity = _read_json(output / "rrf_sensitivity.json")
     reranker = _read_json(output / "reranker_before_after.json")
     stats = _read_json(output / "statistical_audit.json")
-    paired = _read_json(root / LEGACY_RELATIVE / "paired_statistics/paired_statistics.json")
+    paired = _read_json(output / "paired_statistics.json")
     _copy_analysis_inputs(root, output, source_manifest)
     repro = _provenance(root, output, source_manifest)
     (output / "dataset_construction.md").write_text(_dataset_markdown(flow, audit), encoding="utf-8")
     (output / "AUTHOR_INPUT_REQUIRED.md").write_text(_author_input(), encoding="utf-8")
     mechanism_text = _mechanism_article(mechanism, sensitivity)
     reranker_text = _reranker_article(reranker)
+    latency_text = _latency_article(_read_json(output / DEDUPLICATED_REPORT_NAME))
     statistics_text = _statistics_article(stats, paired)
     (output / "article_supplement.md").write_text(
-        _article_supplement(flow, audit, mechanism_text, reranker_text, statistics_text, repro),
+        _article_supplement(flow, audit, mechanism_text, reranker_text, latency_text, statistics_text, repro),
         encoding="utf-8",
     )
     (output / "REPRODUCIBILITY.md").write_text(_reproducibility(repro), encoding="utf-8")

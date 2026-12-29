@@ -10,4 +10,4 @@ Confirmatory scope is restricted to the seven predefined comparisons, with `Fina
 
 The synthetic reference test named in `statistical_audit.json` demonstrates that the implemented seed-averaging produces different inference from an incorrect seed-query pseudoreplication analysis on known data. Full numerical tolerances and source hashes are in `statistical_audit.json`.
 
-The existing exploratory smoke/full JSON differs from the primary full report by less than 5e-9 for Hybrid and MuGI-Dense Recall@60. The source is unchanged, both values round identically to four decimals, and primary claims use `full_metrics.json`; a discrepancy above 1e-8 fails the audit. Exact values are recorded in `statistical_audit.json`.
+The original smoke/full artifact retains its 548-group execution scope. Final 544-group quality and representative-subset latency come from the single direct report, not from scoring run directories.

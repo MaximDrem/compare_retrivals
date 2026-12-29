@@ -43,16 +43,16 @@ The document table does not infer an official URL or official publication date f
 | Sufficient / partial / insufficient coverage | 602 / 15 / 13 |
 | Answerable / unresolved question status | 617 / 13 |
 | Rows in unresolved review file | 28 |
-| Legacy normalized groups over all rows | 556 |
+| Deduplicated normalized groups over all rows | 556 |
 | No-positive-qrel normalized groups | 12 |
 | Answerable scoring groups | 544 |
-| Intermediate current-whitespace answerable groups | 548 |
+| Original 548-group execution scope | 548 |
 
-The operative legacy normalization is `re.sub(r"[^a-zа-яё0-9]+", " ", text.casefold()).strip()`. The first question row in each group supplies the representative query. Positive qrels are combined per chunk by maximum relevance across variants.
+The operative deduplicated normalization is `re.sub(r"[^a-zа-яё0-9]+", " ", text.casefold()).strip()`. The first question row in each group supplies the representative query. Positive qrels are combined per chunk by maximum relevance across variants.
 
-**The values 630 → 617 → 556 → 544 are not a simple sequential row filter.** All 630 rows produce 556 normalized groups; separately, 617 rows have positive qrels and 13 do not. Twelve of the 556 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file contains 15 partial-but-answerable rows plus 13 insufficient/unresolved rows, so 28 is not the number excluded from scoring. The intermediate 548-group protocol is development history, not an additional experiment.
+**The values 630 → 617 → 556 → 544 are not a simple sequential row filter.** All 630 rows produce 556 normalized groups; separately, 617 rows have positive qrels and 13 do not. Twelve of the 556 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file contains 15 partial-but-answerable rows plus 13 insufficient/unresolved rows, so 28 is not the number excluded from scoring. The 548 groups are the original execution scope; 544 is the offline deduplicated scoring scope, not an additional retrieval experiment.
 
-Four current punctuation-sensitive clusters are merged by legacy normalization. Their question IDs, variants and identical-qrels checks are in `question_group_flow.json`; all four have identical qrels across the split current groups, and `duplicate_query_conflicts=0`.
+Four current punctuation-sensitive clusters are merged by deduplicated normalization. Their question IDs, variants and identical-qrels checks are in `question_group_flow.json`; all four have identical qrels across the split current groups, and `duplicate_query_conflicts=0`.
 
 Происхождение вопросов описано выше. Дата сбора вопросов, число экспертов и их точная квалификация не указываются без дополнительного подтверждения и перечислены в `AUTHOR_INPUT_REQUIRED.md`.
 
@@ -93,7 +93,7 @@ There are 1047 qrel pairs and 1047 matching evidence pairs. Nonempty evidence is
 
 The limited offline audit normalizes chunk text by Unicode casefolding and whitespace collapse, retains punctuation, and hashes the normalized text. It finds 11 exact normalized-text duplicate clusters containing 29 chunks (18 excess copies). 0 duplicate clusters have qrels on only a subset of their copies. Full IDs are in `chunk_qrels_audit.json`.
 
-There are 62 legacy groups with more than one question row. The four punctuation-split groups all have identical qrels; no duplicate-query relevance conflict was found.
+There are 62 deduplicated groups with more than one question row. The four punctuation-split groups all have identical qrels; no duplicate-query relevance conflict was found.
 
 Of 5,359 chunks, 4884 (91.14%) do not occur in any positive qrel. The scorer treats chunks outside positive qrels as non-positive. Consequently, incomplete pooling can underestimate a system that finds relevant but unjudged fragments. This is a limitation of the evaluation, not evidence that all such chunks are irrelevant.
 

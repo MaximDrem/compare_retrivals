@@ -364,15 +364,7 @@
       }
     }
   ],
-  "additional_local_artifacts_not_included": [
-    {
-      "source_run_id": "legacy544_stochastic_aggregate",
-      "role": "supplementary 36-pair raw same-seed deltas; no confirmatory inference",
-      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/legacy544_stochastic_aggregate/paired_per_query_comparisons.jsonl",
-      "sha256": "d7c69951befa287d1c5146d4e04cc4ebbfed7e52ba87d7751846a77927cee04b",
-      "size_bytes": 20685238
-    }
-  ],
+  "additional_local_artifacts_not_included": [],
   "excluded_content": [
     "full predictions.jsonl and traces.jsonl",
     "per-query source-run artifacts already represented by derived analyses",

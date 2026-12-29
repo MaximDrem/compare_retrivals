@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "git_commit_at_supplement_analysis": "187fb9a63e0a33b43da897ecc7580b27021c2c6c",
+  "git_commit_at_supplement_analysis": "5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509",
   "historical_python": "3.12.13",
   "historical_full_run_git": {
     "raw__full_primary_np3_mtp2_deterministic": {
@@ -641,8 +641,8 @@
     }
   },
   "derived_vs_original": {
-    "original_full_runs": "548 intermediate punctuation-sensitive groups; raw model calls, predictions, traces and rankings were produced there",
-    "legacy544_runs": "derived scoring-only representative reuse with union qrels and no new LLM calls",
-    "article_ready_supplement": "second-order offline diagnostics over saved legacy544 predictions and statistics; no new independent experiment"
+    "original_full_runs": "548 punctuation-sensitive groups; raw model calls, predictions, traces and rankings were produced there and remain unchanged",
+    "deduplicated544_metrics_latency": "one derived JSON report computed directly from original-run predictions and traces; no scoring run directories are created",
+    "article_ready_supplement": "offline diagnostics over original-run rankings and the single deduplicated report; no new independent experiment"
   }
 }

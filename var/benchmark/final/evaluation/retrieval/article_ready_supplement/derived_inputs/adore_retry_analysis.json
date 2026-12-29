@@ -1,66 +1,73 @@
 {
-  "schema_version": 2,
-  "grouping_protocol": "restored legacy 544 answerable groups",
-  "configuration_name": "ADORE-retry2",
+  "schema_version": 1,
   "strict_seed0": {
-    "source_run": "full_primary_np3_mtp2_stochastic_seed0",
+    "run": "full_primary_np3_mtp2_stochastic_seed0",
+    "query_groups": 548,
     "technical_failures": 8,
-    "technical_failure_rate": 0.014705882352941176,
+    "technical_failure_rate": 0.014598540145985401,
     "failure_types": {
-      "judge_length_2048": 7,
-      "reformulator_length_512": 1
+      "judge_length_at_2048_followed_by_relevance_parse_failure": 7,
+      "reformulator_length_at_512": 1
     },
+    "all_failed_calls_finish_reason": "length",
     "metrics": {
-      "Final_Recall@60": 0.8176426820728291,
-      "Recall@10": 0.7311799719887955,
-      "nDCG@10": 0.6433792109375482,
-      "Hit@10": 0.8345588235294118
+      "Final_Recall@60": 0.8144117135905456,
+      "Recall@10": 0.7281239137990962,
+      "nDCG@10": 0.6406837057696201,
+      "Hit@10": 0.8321167883211679
     },
-    "strict_adore_minus_b1w_sensitivity": {
-      "mean_delta": -0.043714985994397756,
-      "mean_delta_percentage_points": -4.371498599439776,
-      "bootstrap_95_ci": [
-        -0.06939338235294118,
-        -0.0180700717787115
-      ],
-      "permutation_p": 0.0012998700129987,
-      "query_groups": 544,
-      "seeds": [
-        0
-      ],
-      "failed_groups_metric_policy": "zero",
-      "conclusion": "Strict ADORE remains significantly worse than B1W"
-    }
+    "failed_groups_metric_policy": "zero"
   },
   "retry_policy": {
-    "introduced_post_hoc_after_strict_failures": true,
-    "frozen_before_replacement_run": true,
-    "applies_to_systems": [
+    "timing": "introduced post hoc after inspecting the eight initial full-run failures and frozen before the replacement run",
+    "predeclared_before_original_full_run": false,
+    "systems": [
       "ADORE"
     ],
-    "uniform_across_all_systems": false,
+    "applied_uniformly_to_all_systems": false,
     "trigger": "finish_reason=length",
     "max_additional_attempts_per_parse_attempt": 2,
-    "token_limits_unchanged": true,
-    "model_prompts_sampler_backends_unchanged": true
+    "existing_judge_parse_retries_preserved": true,
+    "retry_identity": "monotonic across length and parse retries",
+    "token_limits_unchanged": {
+      "reformulator": 512,
+      "judge": 2048
+    },
+    "model_prompt_sampler_backend_stopping_rules_unchanged": true,
+    "silent_score_fallback": false
   },
-  "composite_seed0": {
-    "is_ordinary_strict_run": false,
-    "status": "post-hoc technical repair with strict sensitivity retained",
-    "replacement_run": "full_primary_np3_mtp2_retry2_adore_seed0",
-    "selected_by_metrics": false,
+  "replacement_seed0": {
+    "run": "full_primary_np3_mtp2_retry2_adore_seed0",
+    "query_groups": 548,
     "technical_failures": 0,
+    "llm_calls": 22116,
+    "http_200_calls": 22116,
     "retry_1_calls": 35,
     "retry_2_calls": 1,
+    "duplicate_rejections": 0,
     "metrics": {
-      "Final_Recall@60": 0.828702731092437,
-      "Recall@10": 0.7449973739495798,
-      "nDCG@10": 0.6600837291422947,
-      "Hit@10": 0.8529411764705882
-    },
-    "whole_run_replacement_rationale": "ADORE is iterative; only a whole-run replacement preserves downstream observations and ranking lineage. ADORE has no dependent systems.",
-    "non_adore_predictions_changed": false,
-    "component_hashes_recorded": true
+      "Final_Recall@60": 0.8253910323253388,
+      "Recall@10": 0.7418404588112617,
+      "nDCG@10": 0.6571473512852007,
+      "Hit@10": 0.8503649635036497
+    }
   },
-  "reporting_requirement": "Primary text names the configuration ADORE-retry2 and links the composite repair. Strict seed0 is reported as sensitivity/technical outcome; zero-failure wording always includes retry2."
+  "replacement_minus_strict_seed0": {
+    "Final_Recall@60": 0.0109793187347432,
+    "Recall@10": 0.0137165450121655,
+    "nDCG@10": 0.0164636455155812,
+    "Hit@10": 0.0182481750295315,
+    "interpretation_limit": "The replacement is a new stochastic run, so these deltas are not a causal estimate of retry alone."
+  },
+  "composite": {
+    "run": "full_primary_np3_mtp2_retry2_stochastic_seed0",
+    "is_ordinary_strict_run": false,
+    "status": "post-hoc technical repair with explicit component provenance; must be accompanied by strict seed0 sensitivity outcome",
+    "selection_by_metrics": false,
+    "why_whole_adore_run": "ADORE is iterative. Replacing only failed calls would not reconstruct downstream observations, rounds, rankings and final scoring consistently. A whole ADORE run preserves internal algorithmic lineage.",
+    "why_other_systems_unchanged": "ADORE has no dependent systems. All non-ADORE predictions, dependent generations and same-run source lineages remain unchanged.",
+    "original_strict_run_retained": true,
+    "original_component_manifest_and_replacement_manifest_hashes_recorded": true,
+    "zero_failures_wording_requirement": "Final runs have zero technical failures only after the disclosed ADORE length-retry policy and seed0 composite repair"
+  }
 }

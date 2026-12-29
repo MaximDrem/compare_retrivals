@@ -6,7 +6,7 @@ This package is an **offline supplement to the existing full runs**, not a new i
 
 ## Dataset summary
 
-The frozen corpus contains 65 documents and 5,359 chunks. There are 630 question rows: 617 with positive qrels and 13 without. Coverage labels are 602 sufficient, 15 partial and 13 insufficient. All rows yield 556 legacy normalized groups; 12 no-positive-qrel groups are not scored, leaving **544 answerable scoring groups**. Rows and normalized groups are not interchangeable, and this is not a simple 630→617→556→544 sequential filter.
+The frozen corpus contains 65 documents and 5,359 chunks. There are 630 question rows: 617 with positive qrels and 13 without. Coverage labels are 602 sufficient, 15 partial and 13 insufficient. All rows yield 556 deduplicated normalized groups; 12 no-positive-qrel groups are not scored, leaving **544 answerable scoring groups**. Rows and normalized groups are not interchangeable, and this is not a simple 630→617→556→544 sequential filter.
 
 Корпус включает 65 нормативных правовых актов из открытых источников, актуальных на момент формирования набора в сентябре 2026 года. Документы преобразованы в 5 359 фрагментов с сохранением структуры нормативного текста и устойчивых идентификаторов. Исходные 630 вопросов собраны вручную от экспертов предметной области. Chunk-level qrels строились с использованием LLM для формирования и оценки кандидатов и последующего ручного аудита evidence и покрытия, включая пересмотр кандидатов и дополнительный поиск evidence. Итоговая оценка использует 544 answerable query groups и 1 047 положительных qrels.
 
@@ -75,6 +75,27 @@ For every system/group/seed, the final ranking is a permutation of the unchanged
 Code inspection confirms that the runner passes `group.query` (the original representative question), not an expanded retrieval query, to the common reranker. Documents are constructed in candidate input order; `top_n=len(documents)`; the reranker context setting is 32,768 tokens; scores are sorted by descending score then original input index; all returned candidate indices must form a complete valid permutation. The candidate set is unchanged and final output is the shared 60-ID cutoff.
 
 
+### Deduplicated per-query latency on 544 groups
+
+| System | Retrieval mean, s | Rerank mean, s | Total mean, s | Total p50, s | Total p95, s | Total max, s |
+|---|---:|---:|---:|---:|---:|---:|
+| BM25 | 0.001307 | 1.869522 | 1.870899 | 1.884903 | 1.961213 | 2.175040 |
+| BM25+RM3 | 0.021746 | 1.848915 | 1.870726 | 1.898276 | 1.975351 | 2.030941 |
+| Query2doc | 2.287625 | 4.645350 | 6.933051 | 6.927819 | 8.362511 | 19.931664 |
+| Query2doc-Dense-Jina | 2.330992 | 1.811410 | 4.142469 | 3.884734 | 6.539172 | 18.218415 |
+| CSQE | 2.990101 | 1.914046 | 4.904218 | 4.607533 | 7.625619 | 14.421394 |
+| CSQE-Dense-Jina | 3.052725 | 1.797974 | 4.850763 | 4.549726 | 7.629513 | 14.719951 |
+| ADORE-retry2 | 95.201320 | 2.656493 | 97.857877 | 97.725973 | 138.085890 | 163.082140 |
+| MuGI | 1.578227 | 1.919606 | 3.497909 | 3.458992 | 4.103414 | 6.256945 |
+| MuGI-Dense-Jina | 1.716713 | 1.806787 | 3.523563 | 3.502225 | 4.159324 | 6.444522 |
+| MuGI-Hybrid-RRF | 1.716765 | 1.866115 | 3.582962 | 3.547346 | 4.206986 | 6.455818 |
+| Dense-Jina | 0.043186 | 1.772477 | 1.815726 | 1.872540 | 1.946776 | 2.329067 |
+| HyDE | 3.392415 | 1.843285 | 5.235769 | 5.211880 | 6.425391 | 7.930091 |
+| B1W | 0.043970 | 1.807192 | 1.851230 | 1.882896 | 1.954906 | 2.015965 |
+
+Values are computed directly from the original 548-group run traces after selecting one representative for each of the final 544 groups. For stochastic systems, cells are means of the three per-seed statistics; seeds are not pooled into 1,632 independent query rows. The p95 statistic uses the same nearest-rank definition as the original runner. These are per-query latency distributions, **not wall-clock time for an independently executed 544-group run**. Queueing and reranker-lock waiting remain included, and original run wall-clock stays attached to the 548-group execution scope. Full per-seed values for retrieval, retrieval-own, retrieval-source, rerank and total are in `deduplicated544_metrics_latency.json`.
+
+
 ### Independent statistical audit
 
 Effects are first formed within each seed and query group, then averaged across seeds within each group. Only the 544 query groups are resampled or sign-flipped; three stochastic seeds do not create 1,632 independent rows. The saved primary analysis uses 10,000 paired query-group bootstrap resamples for a percentile 95% CI and 10,000 two-sided sign-flip permutations with the plus-one Monte Carlo correction. Raw permutation p-values and Holm-adjusted p-values are retained. Holm is applied to seven predefined comparisons separately for each metric.
@@ -91,15 +112,15 @@ Effects are first formed within each seed and query group, then averaged across 
 
 Independent code recomputation matched saved effects, bootstrap intervals, raw permutation p-values and Holm adjustments. Maximum absolute errors: effects 0; CI 0; raw p 0; Holm p 0. A synthetic reference test distinguishes correct seed averaging from treating seed-query rows as independent; see `statistical_audit.json` and `analysis_code/test_paired_statistics.py.txt`.
 
-The pre-existing exploratory `smoke_full_comparison.json` differs from `full_metrics.json` by less than 5e-9 for Hybrid and MuGI-Dense Recall@60. Both source artifacts are preserved; primary tables use `full_metrics.json`, the values agree at four decimal places, and any discrepancy above 1e-8 fails the audit. This numerical discrepancy does not affect the confirmatory recomputation.
+The original exploratory `smoke_full_comparison.json` retains its 548-group execution scope. The separate `deduplicated544_metrics_latency.json` report provides the final 544-group values directly from the original runs; the two scopes are not mixed or treated as separate retrieval experiments.
 
 The 36-pair supplementary file contains 58,752 raw same-seed/group differences among the nine stochastic systems, with no supplementary CI or p-value family. It is not used for confirmatory claims. RRF sensitivity, smoke/full contrasts, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary pairwise differences are exploratory. No new external held-out test was created from evaluated groups.
 
 
 ## Reproducibility and limitations
 
-`REPRODUCIBILITY.md` records the analysis git commit (`187fb9a63e0a33b43da897ecc7580b27021c2c6c`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted full run and derived legacy544 run by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
+`REPRODUCIBILITY.md` records the analysis git commit (`5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
 
-The original full runs used 548 intermediate punctuation-sensitive groups. Legacy544 scoring reuses saved representative predictions and per-chunk maximum union qrels; it is derived scoring, not a fresh strict stochastic execution. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
+The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
 
 There is **no independent external held-out test**. The benchmark is Russian and domain-specific; model/prompt development and smoke runs used the same domain. Query-group independence is approximate because semantically related groups may remain. The current audit is limited to exact normalized-text duplication; no semantic duplicate claim is made. Unjudged chunks are scored as non-positive, so incomplete pooling can bias recall downward. Точное число и квалификация экспертов, дата сбора вопросов, детальные правила аннотации и разрешения споров, полный исторический pooling и официальные URL по каждому документу остаются открытыми для полного методологического описания.

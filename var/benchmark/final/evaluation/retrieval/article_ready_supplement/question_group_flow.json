@@ -2,7 +2,7 @@
   "schema_version": 1,
   "units": {
     "question_row": "one original question identified by question_id/source_row",
-    "normalized_query_group": "legacy casefolded punctuation-stripped normalized information need; not interchangeable with a question row",
+    "normalized_query_group": "deduplicated casefolded punctuation-stripped normalized information need; not interchangeable with a question row",
     "scoring_group": "normalized query group with at least one positive qrel"
   },
   "counts": {
@@ -22,7 +22,7 @@
     "duplicate_query_conflicts": 0
   },
   "flow_not_a_simple_sequential_filter": true,
-  "flow_explanation": "630 rows and 556 groups are different units. Separately, 617 rows have positive qrels and 13 do not. Grouping all 630 rows yields 556 groups; 12 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file also contains 15 partial but answerable rows and is not an exclusion count. The intermediate 548-group current-whitespace scoring protocol is development history.",
+  "flow_explanation": "630 rows and 556 groups are different units. Separately, 617 rows have positive qrels and 13 do not. Grouping all 630 rows yields 556 groups; 12 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file also contains 15 partial but answerable rows and is not an exclusion count. The original 548 groups define execution scope; 544 groups define offline deduplicated scoring scope.",
   "non_sequential_relations": [
     "630 question rows -> 556 normalized groups over all rows",
     "617 of 630 rows have positive qrels; 13 rows do not",
@@ -34,7 +34,7 @@
   "question_collection_period": "needs_author_input",
   "punctuation_split_clusters": [
     {
-      "legacy_group_id": "кем утверждено заключение впо",
+      "deduplicated_group_id": "кем утверждено заключение впо",
       "representative_query": "кем утверждено заключение ВПО?",
       "question_ids": [
         "row_0010",
@@ -48,7 +48,7 @@
       "union_relevant_chunks": 1
     },
     {
-      "legacy_group_id": "что такое ведомственный проект",
+      "deduplicated_group_id": "что такое ведомственный проект",
       "representative_query": "Что такое ведомственный проект?",
       "question_ids": [
         "row_0020",
@@ -62,7 +62,7 @@
       "union_relevant_chunks": 2
     },
     {
-      "legacy_group_id": "что такое национальные проекты",
+      "deduplicated_group_id": "что такое национальные проекты",
       "representative_query": "что такое национальные проекты",
       "question_ids": [
         "row_0383",
@@ -77,7 +77,7 @@
       "union_relevant_chunks": 3
     },
     {
-      "legacy_group_id": "что такое прокси показатель",
+      "deduplicated_group_id": "что такое прокси показатель",
       "representative_query": "Что такое прокси-показатель?",
       "question_ids": [
         "row_0027",

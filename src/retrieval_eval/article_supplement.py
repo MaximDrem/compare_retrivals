@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import itertools
 import json
 import math
 import re
@@ -15,11 +16,21 @@ from typing import Iterable, Mapping, Sequence
 import numpy as np
 
 from common.chunk_store import ChunkDatabase
+from retrieval_eval.config import load_config
 from retrieval_eval.dataset import normalize_query
 from retrieval_eval.io import corpus_sha256, file_sha256, read_jsonl, write_json, write_jsonl
-from retrieval_eval.legacy_grouping import legacy_normalize_query
+from retrieval_eval.full_protocol import STOCHASTIC_SYSTEMS as SOURCE_STOCHASTIC_SYSTEMS
+from retrieval_eval.deduplicated_scoring import (
+    build_deduplicated_groups,
+    deduplicate_query,
+    score_deduplicated_run,
+)
 from retrieval_eval.metrics import score_ranking
-from retrieval_eval.paired_statistics import COMPARISONS
+from retrieval_eval.paired_statistics import (
+    COMPARISONS,
+    add_deterministic_baseline_rows,
+    compute_paired_statistics,
+)
 from retrieval_eval.runner import METRIC_NAMES, PRIMARY_FULL_SYSTEM_NAMES
 from retrieval_eval.systems import reciprocal_rank_fusion
 
@@ -28,12 +39,13 @@ SEEDS = (0, 1, 2)
 RRF_GRID = (0, 10, 20, 40, 60, 80, 100)
 PRIMARY_RRF_K = 60
 GROUP_COUNT = 548
-LEGACY_GROUP_COUNT = 544
+DEDUPLICATED_GROUP_COUNT = 544
 DETERMINISTIC_SYSTEMS = ("BM25", "BM25+RM3", "Dense-Jina", "B1W")
 STOCHASTIC_SYSTEMS = tuple(name for name in PRIMARY_FULL_SYSTEM_NAMES if name not in DETERMINISTIC_SYSTEMS)
-LEGACY_RELATIVE = Path(
-    "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544"
+ANALYSIS_RELATIVE = Path(
+    "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis"
 )
+DEDUPLICATED_REPORT_NAME = "deduplicated544_metrics_latency.json"
 BENCHMARK_RELATIVE = Path("var/benchmark/final")
 
 
@@ -47,7 +59,6 @@ class RunPair:
     seed: int
     stochastic: bool
     raw_dir: Path
-    derived_dir: Path
 
 
 def _read_json(path: Path) -> dict:
@@ -121,7 +132,7 @@ def _protected_paths(root: Path) -> list[Path]:
         root / "src/common/models.py",
         root / "src/common/chunk_store.py",
         root / "src/retrieval_eval/dataset.py",
-        root / "src/retrieval_eval/legacy_grouping.py",
+        root / "src/retrieval_eval/deduplicated_scoring.py",
         root / "src/retrieval_eval/metrics.py",
         root / "src/retrieval_eval/reranker.py",
         root / "src/retrieval_eval/runner.py",
@@ -166,7 +177,7 @@ def write_input_integrity(root: Path, output: Path) -> dict:
         "schema_version": 1,
         "captured_before_derived_analysis": True,
         "git_commit": _git_commit(root),
-        "primary_protocol": "544 answerable legacy punctuation-stripped query groups; stochastic base seeds 0/1/2",
+        "primary_protocol": "544 answerable deduplicated punctuation-stripped query groups; stochastic base seeds 0/1/2",
         "analysis_type": "offline rescoring and diagnostics of saved artifacts; not a new independent experiment",
         "new_llm_calls": 0,
         "new_full_retrieval_runs": 0,
@@ -194,79 +205,59 @@ def _validate_artifact_hashes(root: Path, run_dir: Path, manifest: dict) -> dict
     return {"manifest": manifest_record, "artifacts": artifacts}
 
 
-def discover_run_lineage(root: Path, output: Path) -> tuple[list[RunPair], dict]:
-    legacy = root / LEGACY_RELATIVE
-    protocol_path = legacy / "legacy544_report/protocol_manifest.json"
-    protocol = _read_json(protocol_path)
-    if protocol.get("grouping_protocol") != "legacy-punctuation-stripped-representative-union-qrels":
-        raise RuntimeError("Unexpected primary grouping protocol")
-    entries = [("deterministic", Path(protocol["deterministic_run"]), False)]
-    entries.extend(
-        (f"seed{index}", Path(value), True)
-        for index, value in enumerate(protocol["stochastic_runs"])
+def discover_run_lineage(
+    root: Path,
+    output: Path,
+    report: dict,
+    report_path: Path,
+) -> tuple[list[RunPair], dict]:
+    source_records = report.get("source_runs", {})
+    deterministic = next(
+        record for record in source_records.values()
+        if set(record["systems"]) == set(DETERMINISTIC_SYSTEMS)
     )
-    if len(entries) != 4:
-        raise RuntimeError("Expected one deterministic and three stochastic derived runs")
+    stochastic = sorted(
+        (
+            record for record in source_records.values()
+            if set(record["systems"]) == set(STOCHASTIC_SYSTEMS)
+        ),
+        key=lambda record: record["base_seed"],
+    )
+    if len(stochastic) != 3 or [record["base_seed"] for record in stochastic] != [0, 1, 2]:
+        raise RuntimeError("Expected exactly three stochastic source runs with seeds 0/1/2")
+    entries = [("deterministic", deterministic, False)]
+    entries.extend((f"seed{record['base_seed']}", record, True) for record in stochastic)
     pairs = []
     run_records = {}
     component_records = {}
-    seen_raw = set()
-    for label, derived_relative, stochastic in entries:
-        derived_dir = root / derived_relative
-        derived_manifest = _read_json(derived_dir / "manifest.json")
-        derived_from = derived_manifest.get("derived_from", {})
-        raw_value = derived_from.get("run_dir")
-        if not isinstance(raw_value, str) or not raw_value:
-            raise RuntimeError(f"Missing source full run for {label}")
-        raw_dir = Path(raw_value)
-        if not raw_dir.is_absolute():
-            raw_dir = root / raw_dir
-        raw_dir = raw_dir.resolve()
+    for label, source_record, is_stochastic in entries:
+        raw_dir = root / source_record["path"]
         raw_manifest = _read_json(raw_dir / "manifest.json")
+        raw_metrics = _read_json(raw_dir / "metrics.json")
         seed = raw_manifest.get("evaluation", {}).get("base_seed")
-        expected_seed = 0 if not stochastic else len(pairs) - 1
-        if seed != expected_seed:
-            raise RuntimeError(f"Unexpected seed for {label}: {seed}")
-        if raw_dir in seen_raw:
-            raise RuntimeError(f"Duplicate source run: {raw_dir.name}")
-        seen_raw.add(raw_dir)
-        expected_systems = STOCHASTIC_SYSTEMS if stochastic else DETERMINISTIC_SYSTEMS
-        if set(raw_manifest.get("systems", ())) != set(expected_systems) or len(raw_manifest.get("systems", ())) != len(expected_systems):
+        if seed != source_record["base_seed"] or raw_metrics["evaluation"].get("query_groups") != GROUP_COUNT:
+            raise RuntimeError(f"Invalid raw seed/group scope for {raw_dir.name}")
+        expected_systems = STOCHASTIC_SYSTEMS if is_stochastic else DETERMINISTIC_SYSTEMS
+        if set(raw_manifest.get("systems", ())) != set(expected_systems):
             raise RuntimeError(f"Unexpected systems in {raw_dir.name}")
-        if set(derived_manifest.get("systems", ())) != set(expected_systems) or len(derived_manifest.get("systems", ())) != len(expected_systems):
-            raise RuntimeError(f"Unexpected derived systems in {derived_dir.name}")
-        if derived_manifest.get("evaluation", {}).get("legacy_answerable_groups") != LEGACY_GROUP_COUNT:
-            raise RuntimeError(f"Derived run does not contain 544 groups: {derived_dir.name}")
-        if derived_from.get("manifest_sha256") != file_sha256(raw_dir / "manifest.json"):
-            raise RuntimeError(f"Source manifest lineage mismatch for {derived_dir.name}")
-        if derived_from.get("metrics_sha256") != file_sha256(raw_dir / "metrics.json"):
-            raise RuntimeError(f"Source metrics lineage mismatch for {derived_dir.name}")
+        validated = _validate_artifact_hashes(root, raw_dir, raw_manifest)
+        for name, digest in source_record["artifact_sha256"].items():
+            actual = validated["manifest"]["sha256"] if name == "manifest.json" else validated["artifacts"][name]["sha256"]
+            if digest != actual:
+                raise RuntimeError(f"Deduplicated report hash mismatch for {raw_dir.name}/{name}")
         raw_record = {
             "run_id": raw_dir.name,
             "path": _relative(root, raw_dir),
             "role": "accepted primary full run",
             "base_seed": seed,
-            "stochastic": stochastic,
+            "stochastic": is_stochastic,
             "systems": list(expected_systems),
             "source_query_groups": GROUP_COUNT,
             "input_sha256": raw_manifest.get("input_sha256"),
             "config_sha256": raw_manifest.get("config_sha256"),
-            **_validate_artifact_hashes(root, raw_dir, raw_manifest),
-        }
-        derived_record = {
-            "run_id": derived_dir.name,
-            "path": _relative(root, derived_dir),
-            "role": "derived legacy544 representative scoring",
-            "base_seed": seed,
-            "stochastic": stochastic,
-            "systems": list(expected_systems),
-            "query_groups": LEGACY_GROUP_COUNT,
-            "derived_from_run_id": raw_dir.name,
-            "input_sha256": derived_manifest.get("input_sha256"),
-            **_validate_artifact_hashes(root, derived_dir, derived_manifest),
+            **validated,
         }
         run_records[f"raw__{raw_dir.name}"] = raw_record
-        run_records[f"legacy544__{derived_dir.name}"] = derived_record
         if raw_manifest.get("composite"):
             composite = raw_manifest["composite"]
             for role, key in (("strict seed0 base", "base_run"), ("ADORE retry2 replacement", "adore_run")):
@@ -289,9 +280,7 @@ def discover_run_lineage(root: Path, output: Path) -> tuple[list[RunPair], dict]
                     "included_in_primary_scoring": key == "adore_run",
                     **_validate_artifact_hashes(root, component_dir, component_manifest),
                 }
-        pairs.append(RunPair(label, seed, stochastic, raw_dir, derived_dir))
-    if [pair.seed for pair in pairs] != [0, 0, 1, 2]:
-        raise RuntimeError("Primary seed schedule is not deterministic-plus-0/1/2")
+        pairs.append(RunPair(label, seed, is_stochastic, raw_dir))
     expected_inputs = dict(run_records[f"raw__{pairs[0].raw_dir.name}"]["input_sha256"])
     actual_inputs = {
         "chunks": file_sha256(root / "var/data/chunks.pkl"),
@@ -307,32 +296,22 @@ def discover_run_lineage(root: Path, output: Path) -> tuple[list[RunPair], dict]
     for record in run_records.values():
         if record["input_sha256"] != expected_inputs:
             raise RuntimeError(f"Benchmark input hashes differ in {record['run_id']}")
+    original = root / ANALYSIS_RELATIVE
     analysis_artifact_paths = [
-        legacy / "article_analysis.md",
-        legacy / "legacy_groups.json",
-        legacy / "benchmark_integrity.json",
-        legacy / "adore_retry_analysis.json",
-        legacy / "smoke_full_comparison.json",
-        legacy / "legacy544_report/full_metrics.json",
-        legacy / "legacy544_report/protocol_manifest.json",
-        legacy / "legacy544_stochastic_aggregate/seed_metrics.json",
-        legacy / "legacy544_stochastic_aggregate/per_query_by_seed.jsonl",
-        legacy / "legacy544_stochastic_aggregate/paired_per_query_comparisons.jsonl",
-        legacy / "paired_statistics/paired_statistics.json",
-        legacy / "paired_statistics/statistics_input.jsonl",
-        legacy / "paired_statistics/paired_per_seed.jsonl",
-        legacy / "paired_statistics/query_effects.jsonl",
-        legacy / "strict_adore_sensitivity/paired_statistics.json",
-        legacy / "strict_adore_sensitivity/paired_per_seed.jsonl",
-        legacy / "strict_adore_sensitivity/query_effects.jsonl",
+        original / "article_analysis.md",
+        original / "benchmark_integrity.json",
+        original / "adore_retry_analysis.json",
+        original / "smoke_full_comparison.json",
+        original / "efficiency/efficiency.json",
     ]
+    report_record = _record(root, report_path)
     source_manifest = {
         "schema_version": 1,
         "git_commit": _git_commit(root),
-        "primary_analysis": _relative(root, legacy / "article_analysis.md"),
-        "primary_analysis_sha256": file_sha256(legacy / "article_analysis.md"),
-        "protocol_manifest": _record(root, protocol_path),
-        "full_metrics": _record(root, legacy / "legacy544_report/full_metrics.json"),
+        "primary_analysis": _relative(root, report_path),
+        "primary_analysis_sha256": report_record["sha256"],
+        "protocol_manifest": report_record,
+        "full_metrics": report_record,
         "run_lineage": run_records,
         "composite_components": component_records,
         "analysis_artifacts": {
@@ -341,7 +320,8 @@ def discover_run_lineage(root: Path, output: Path) -> tuple[list[RunPair], dict]
         },
         "raw_artifacts_in_public_package": False,
         "notes": [
-            "Paths are repository-relative; full predictions, traces and raw responses remain local.",
+            "Only original 548-group runs are used as retrieval evidence; no scoring run directories exist.",
+            "The 544-group report is a single derived JSON with representative metrics and latency.",
             "Accepted seed0 is a disclosed ADORE-retry2 composite; the strict component is retained for sensitivity only.",
         ],
     }
@@ -477,7 +457,7 @@ def _validate_raw_lineage(pair: RunPair, predictions: dict, traces: dict) -> dic
     return {"dependent_pairs_checked": checked, "hybrid_groups_checked": hybrid_groups}
 
 
-def build_legacy_relevance(root: Path) -> tuple[dict[str, dict[str, int]], dict]:
+def build_deduplicated_relevance(root: Path) -> tuple[dict[str, dict[str, int]], dict]:
     questions = read_jsonl(root / BENCHMARK_RELATIVE / "questions.jsonl")
     coverage_rows = read_jsonl(root / BENCHMARK_RELATIVE / "coverage.jsonl")
     qrels = read_jsonl(root / BENCHMARK_RELATIVE / "qrels.jsonl")
@@ -502,8 +482,8 @@ def build_legacy_relevance(root: Path) -> tuple[dict[str, dict[str, int]], dict]
     grouped = defaultdict(list)
     current_grouped = defaultdict(set)
     for row in questions:
-        grouped[legacy_normalize_query(row["query"])].append(row)
-        current_grouped[legacy_normalize_query(row["query"])].add(normalize_query(row["query"]))
+        grouped[deduplicate_query(row["query"])].append(row)
+        current_grouped[deduplicate_query(row["query"])].add(normalize_query(row["query"]))
     relevance = {}
     group_rows = {}
     conflicts = []
@@ -520,8 +500,8 @@ def build_legacy_relevance(root: Path) -> tuple[dict[str, dict[str, int]], dict]
             group_rows[group_id] = rows
     if conflicts:
         raise RuntimeError(f"Duplicate query relevance conflicts: {conflicts[:5]}")
-    if len(grouped) != 556 or len(relevance) != LEGACY_GROUP_COUNT:
-        raise RuntimeError("Legacy group flow does not reconstruct 556 total and 544 answerable groups")
+    if len(grouped) != 556 or len(relevance) != DEDUPLICATED_GROUP_COUNT:
+        raise RuntimeError("Deduplicated group flow does not reconstruct 556 total and 544 answerable groups")
     split = []
     for group_id in sorted(relevance):
         variants = sorted(current_grouped[group_id])
@@ -531,7 +511,7 @@ def build_legacy_relevance(root: Path) -> tuple[dict[str, dict[str, int]], dict]
             ]
             split.append(
                 {
-                    "legacy_group_id": group_id,
+                    "deduplicated_group_id": group_id,
                     "representative_query": group_rows[group_id][0]["query"],
                     "question_ids": [row["question_id"] for row in group_rows[group_id]],
                     "current_normalized_variants": variants,
@@ -549,6 +529,12 @@ def build_legacy_relevance(root: Path) -> tuple[dict[str, dict[str, int]], dict]
         "grouped": grouped,
         "current_grouped": current_grouped,
         "group_rows": group_rows,
+        "representatives": {
+            group_id: "query_" + hashlib.sha256(
+                normalize_query(rows[0]["query"]).encode("utf-8")
+            ).hexdigest()[:16]
+            for group_id, rows in group_rows.items()
+        },
         "split_clusters": split,
         "duplicate_query_conflicts": len(conflicts),
     }
@@ -738,7 +724,7 @@ def write_dataset_assets(root: Path, output: Path, relevance: dict, metadata: di
         "schema_version": 1,
         "units": {
             "question_row": "one original question identified by question_id/source_row",
-            "normalized_query_group": "legacy casefolded punctuation-stripped normalized information need; not interchangeable with a question row",
+            "normalized_query_group": "deduplicated casefolded punctuation-stripped normalized information need; not interchangeable with a question row",
             "scoring_group": "normalized query group with at least one positive qrel",
         },
         "counts": {
@@ -758,7 +744,7 @@ def write_dataset_assets(root: Path, output: Path, relevance: dict, metadata: di
             "duplicate_query_conflicts": metadata["duplicate_query_conflicts"],
         },
         "flow_not_a_simple_sequential_filter": True,
-        "flow_explanation": "630 rows and 556 groups are different units. Separately, 617 rows have positive qrels and 13 do not. Grouping all 630 rows yields 556 groups; 12 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file also contains 15 partial but answerable rows and is not an exclusion count. The intermediate 548-group current-whitespace scoring protocol is development history.",
+        "flow_explanation": "630 rows and 556 groups are different units. Separately, 617 rows have positive qrels and 13 do not. Grouping all 630 rows yields 556 groups; 12 groups have no positive qrels, leaving 544 scoring groups. The 28-row unresolved review file also contains 15 partial but answerable rows and is not an exclusion count. The original 548 groups define execution scope; 544 groups define offline deduplicated scoring scope.",
         "non_sequential_relations": [
             "630 question rows -> 556 normalized groups over all rows",
             "617 of 630 rows have positive qrels; 13 rows do not",
@@ -811,7 +797,7 @@ def write_dataset_assets(root: Path, output: Path, relevance: dict, metadata: di
         "qrel_marked_chunks_in_duplicate_clusters": len(duplicate_relevant_ids),
         "duplicate_clusters_with_asymmetric_qrel_coverage": len(asymmetric),
         "asymmetric_qrel_duplicate_clusters": asymmetric,
-        "legacy_duplicate_query_groups": sum(len(rows) > 1 for rows in metadata["grouped"].values()),
+        "deduplicated_duplicate_query_groups": sum(len(rows) > 1 for rows in metadata["grouped"].values()),
         "punctuation_split_groups": len(metadata["split_clusters"]),
         "punctuation_split_groups_with_identical_qrels": sum(row["qrels_equal_across_question_rows"] for row in metadata["split_clusters"]),
         "duplicate_query_conflicts": metadata["duplicate_query_conflicts"],
@@ -938,13 +924,20 @@ def _across_seed_mechanism(seed_summaries: dict) -> dict:
     result["union_recall_before_cutoff_diagnostic"] = _mean_min_max(
         summary["union_recall_before_cutoff_diagnostic"] for summary in seed_summaries.values()
     )
-    result["query_groups_per_seed"] = LEGACY_GROUP_COUNT
+    result["query_groups_per_seed"] = DEDUPLICATED_GROUP_COUNT
     result["seed_count"] = 3
     result["seeds_are_not_independent_query_samples"] = True
     return result
 
 
-def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: dict, group_metadata: dict) -> dict:
+def analyze_runs(
+    root: Path,
+    output: Path,
+    pairs: Sequence[RunPair],
+    relevance: dict,
+    group_metadata: dict,
+    report: dict,
+) -> dict:
     reranker_systems = {name: {"mode": "stochastic" if name in STOCHASTIC_SYSTEMS else "single_deterministic_run", "seeds": {}} for name in PRIMARY_FULL_SYSTEM_NAMES}
     reranker_per_query = []
     mechanism_rows = []
@@ -952,48 +945,55 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
     sensitivity_rows = []
     sensitivity = {str(k): {"seeds": {}} for k in RRF_GRID}
     lineage_checks = {}
-    legacy_groups = json.loads((root / LEGACY_RELATIVE / "legacy_groups.json").read_text(encoding="utf-8"))
-    if len(legacy_groups) != LEGACY_GROUP_COUNT or {row["legacy_group_id"] for row in legacy_groups} != relevance.keys():
-        raise RuntimeError("legacy_groups.json does not match independent 544-group reconstruction")
+    if len(report.get("groups", ())) != DEDUPLICATED_GROUP_COUNT:
+        raise RuntimeError("Deduplicated report does not contain 544 groups")
+    report_groups = {row["group_id"]: row for row in report["groups"]}
+    if report_groups.keys() != relevance.keys():
+        raise RuntimeError("Deduplicated report groups differ from independent reconstruction")
+    if any(
+        row["representative_current_group_id"] != group_metadata["representatives"][group_id]
+        for group_id, row in report_groups.items()
+    ):
+        raise RuntimeError("Deduplicated report representative mismatch")
+    report_per_query = {}
+    for row in report["per_query"]:
+        key = (row["base_seed"], row["system"], row["group_id"])
+        if key in report_per_query:
+            raise RuntimeError(f"Duplicate deduplicated report row: {key}")
+        report_per_query[key] = row
+    if len(report_per_query) != 16864:
+        raise RuntimeError("Deduplicated report per-query coverage is incomplete")
     for pair in pairs:
         systems = STOCHASTIC_SYSTEMS if pair.stochastic else DETERMINISTIC_SYSTEMS
         raw_metrics = _read_json(pair.raw_dir / "metrics.json")
-        derived_metrics = _read_json(pair.derived_dir / "metrics.json")
         if raw_metrics["evaluation"].get("limit") is not None or raw_metrics["evaluation"].get("query_groups") != GROUP_COUNT:
             raise RuntimeError(f"Source is not an unlimited 548-group full run: {pair.raw_dir.name}")
-        if derived_metrics["evaluation"].get("limit") is not None or derived_metrics["evaluation"].get("query_groups") != LEGACY_GROUP_COUNT:
-            raise RuntimeError(f"Derived run is not unlimited legacy544: {pair.derived_dir.name}")
         raw_predictions, raw_traces, raw_per_query = _index_run(pair.raw_dir, systems, GROUP_COUNT)
         _validate_predictions(raw_predictions, raw_traces, require_success=True)
         lineage_checks[pair.label] = _validate_raw_lineage(pair, raw_predictions, raw_traces)
-        predictions, traces, per_query = _index_run(pair.derived_dir, systems, LEGACY_GROUP_COUNT)
-        _validate_predictions(predictions, traces, require_success=True)
         system_rows = {}
         mugi_inputs = {}
         for system in systems:
             rows = []
             for group_id in sorted(relevance):
                 key = (system, group_id)
-                prediction = predictions[key]
-                representative_id = prediction.get("source_current_group_id")
-                if not representative_id or prediction.get("derived_scoring") != "legacy-544-union-qrels":
-                    raise RuntimeError(f"Missing representative lineage at {key}")
+                representative_id = group_metadata["representatives"][group_id]
                 raw_key = (system, representative_id)
-                if raw_key not in raw_predictions:
-                    raise RuntimeError(f"Missing saved representative prediction at {raw_key}")
+                prediction = raw_predictions[raw_key]
                 candidates = prediction["candidate_chunk_ids"]
                 final = _final_ids(prediction)
-                if candidates != raw_predictions[raw_key]["candidate_chunk_ids"] or final != _final_ids(raw_predictions[raw_key]):
-                    raise RuntimeError(f"Representative prediction was not reused exactly at {key}")
-                if traces[key].get("source_current_group_id") != representative_id or traces[key].get("derived_scoring") is not True:
-                    raise RuntimeError(f"Derived trace lineage mismatch at {key}")
                 expected_group = group_metadata["group_rows"][group_id]
-                if prediction.get("question_ids") != [row["question_id"] for row in expected_group]:
-                    raise RuntimeError(f"Legacy question IDs differ at {key}")
                 if prediction.get("query") != expected_group[0]["query"]:
-                    raise RuntimeError(f"Representative query differs at {key}")
+                    raise RuntimeError(f"Representative query differs at {raw_key}")
                 scores = score_pre_post(candidates, final, relevance[group_id])
-                saved_metrics = per_query[key].get("metrics")
+                saved_report_row = report_per_query[pair.seed, system, group_id]
+                if saved_report_row["source_current_group_id"] != representative_id:
+                    raise RuntimeError(f"Deduplicated report representative mismatch at {key}")
+                if saved_report_row["question_ids"] != [row["question_id"] for row in expected_group]:
+                    raise RuntimeError(f"Deduplicated question IDs differ at {key}")
+                for field, value in raw_traces[raw_key]["latency_ms"].items():
+                    _close(value, saved_report_row["latency_ms"][field], f"report latency {key}/{field}")
+                saved_metrics = saved_report_row["metrics"]
                 for metric in METRIC_NAMES:
                     _close(scores["post"][metric], saved_metrics[metric], f"saved post {system}/{group_id}/{metric}")
                 pre_top = set(candidates[:10])
@@ -1004,7 +1004,7 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
                 row = {
                     "system": system,
                     "base_seed": pair.seed if pair.stochastic else None,
-                    "run_id": pair.derived_dir.name,
+                    "run_id": pair.raw_dir.name,
                     "group_id": group_id,
                     "source_current_group_id": representative_id,
                     "candidate_count": len(candidates),
@@ -1019,9 +1019,13 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
             summary = _macro_with_transitions(rows)
             system_rows[system] = rows
             reranker_systems[system]["seeds"][str(pair.seed)] = summary
-            saved_summary = derived_metrics["systems"][system]
+            saved_summary = (
+                report["systems"][system]["metrics"]
+                if not pair.stochastic
+                else report["systems"][system]["seeds"][str(pair.seed)]["metrics"]
+            )
             for metric in METRIC_NAMES:
-                _close(summary[f"post_{metric}"], saved_summary[metric], f"derived macro {pair.label}/{system}/{metric}")
+                _close(summary[f"post_{metric}"], saved_summary[metric], f"deduplicated macro {pair.label}/{system}/{metric}")
             if not pair.stochastic:
                 reranker_systems[system]["aggregate"] = summary
         if pair.stochastic:
@@ -1096,11 +1100,11 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
                         }
                     )
             mechanism_seed_summaries[str(pair.seed)] = _mechanism_summary(seed_mechanism_rows, candidate_unions)
-        del raw_predictions, raw_traces, raw_per_query, predictions, traces, per_query
+        del raw_predictions, raw_traces, raw_per_query
     for k in RRF_GRID:
         for seed in SEEDS:
             rows = [row for row in sensitivity_rows if row["rrf_k"] == k and row["base_seed"] == seed]
-            if len(rows) != LEGACY_GROUP_COUNT:
+            if len(rows) != DEDUPLICATED_GROUP_COUNT:
                 raise RuntimeError(f"Incomplete sensitivity rows for k={k}, seed={seed}")
             sensitivity[str(k)]["seeds"][str(seed)] = {
                 "query_groups": len(rows),
@@ -1118,10 +1122,10 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
             key: _mean_min_max(summary[key] for summary in seeds.values())
             for key in ("recall_at_60", "relevant_group_chunk_pairs_lost_relative_to_union", "groups_with_lost_relevant", "lost_from_mugi_group_chunk_pairs", "lost_from_mugi_dense_group_chunk_pairs", "macro_relevant_fraction_lost", "groups_with_ranking_changed_from_primary_k60", "groups_with_candidate_set_changed_from_primary_k60")
         }
-        sensitivity[str(k)]["query_groups_per_seed"] = LEGACY_GROUP_COUNT
+        sensitivity[str(k)]["query_groups_per_seed"] = DEDUPLICATED_GROUP_COUNT
     if not all(row["matches_saved_hybrid"] for row in sensitivity_rows if row["rrf_k"] == PRIMARY_RRF_K):
         raise RuntimeError("RRF k=60 sensitivity does not reproduce saved hybrid rankings")
-    full_metrics = _read_json(root / LEGACY_RELATIVE / "legacy544_report/full_metrics.json")
+    full_metrics = report
     if tuple(full_metrics["systems"]) != PRIMARY_FULL_SYSTEM_NAMES:
         raise RuntimeError("Primary full report does not contain exactly the 13 systems")
     for system in PRIMARY_FULL_SYSTEM_NAMES:
@@ -1136,20 +1140,20 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
             result["aggregate"] = _aggregate_stochastic_summaries(result["seeds"])
             for seed, summary in result["seeds"].items():
                 for metric in METRIC_NAMES:
-                    _close(summary[f"post_{metric}"], saved["seeds"][seed][metric], f"full report {system}/seed{seed}/{metric}")
+                    _close(summary[f"post_{metric}"], saved["seeds"][seed]["metrics"][metric], f"full report {system}/seed{seed}/{metric}")
             for metric in METRIC_NAMES:
-                _close(result["aggregate"][f"post_{metric}"]["mean"], saved["aggregate"][metric]["mean"], f"full aggregate {system}/{metric}")
+                _close(result["aggregate"][f"post_{metric}"]["mean"], saved["aggregate"]["metrics"][metric]["mean"], f"full aggregate {system}/{metric}")
     reranker_output = {
         "schema_version": 1,
         "analysis_type": "exploratory offline pre/post-reranker analysis of saved rankings",
-        "query_groups": LEGACY_GROUP_COUNT,
+        "query_groups": DEDUPLICATED_GROUP_COUNT,
         "stochastic_seeds": list(SEEDS),
         "systems": reranker_systems,
         "invariants": {
             "candidate_set_unchanged_for_every_system_group_seed": True,
             "pre_post_recall_at_60_equal_for_every_system_group_seed": True,
             "post_metrics_recomputed_from_saved_final_chunks_and_matched": True,
-            "saved_post_metrics_match_legacy544_full_metrics": True,
+            "saved_post_metrics_match_deduplicated544_full_metrics": True,
             "new_reranker_calls": 0,
             "final_chunk_ids_source": "final_chunks[*].chunk_id; no separate top-level final_chunk_ids field exists",
             "transition_definition": "entered/left count groups with at least one relevant ID crossing the top-10 boundary; Hit gained/lost require a 0-to-1 or 1-to-0 group Hit@10 change",
@@ -1161,7 +1165,7 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
     mechanism_output = {
         "schema_version": 1,
         "analysis_type": "offline same-run/same-seed mechanism analysis; not a new retrieval system or independent experiment",
-        "query_groups_per_seed": LEGACY_GROUP_COUNT,
+        "query_groups_per_seed": DEDUPLICATED_GROUP_COUNT,
         "seeds": mechanism_seed_summaries,
         "across_seeds": _across_seed_mechanism(mechanism_seed_summaries),
         "primary_rrf_k": PRIMARY_RRF_K,
@@ -1181,7 +1185,7 @@ def analyze_runs(root: Path, output: Path, pairs: Sequence[RunPair], relevance: 
         "primary_rrf_k_remains": PRIMARY_RRF_K,
         "limit": 60,
         "fusion": "existing reciprocal_rank_fusion with one-based ranks and canonical-ID deterministic ties",
-        "query_groups_per_seed": LEGACY_GROUP_COUNT,
+        "query_groups_per_seed": DEDUPLICATED_GROUP_COUNT,
         "stochastic_seeds": list(SEEDS),
         "k60_matches_every_saved_hybrid_candidate_ranking": True,
         "results_by_k": sensitivity,
@@ -1202,9 +1206,119 @@ def _independent_holm(raw: Mapping[str, float]) -> dict[str, float]:
     return adjusted
 
 
-def audit_statistics(root: Path, output: Path) -> dict:
-    legacy = root / LEGACY_RELATIVE
-    stats_dir = legacy / "paired_statistics"
+def write_primary_statistics(output: Path, report: dict) -> dict:
+    stochastic_rows = [
+        {
+            "base_seed": row["base_seed"],
+            "system": row["system"],
+            "group_id": row["group_id"],
+            "metrics": row["metrics"],
+        }
+        for row in report["per_query"]
+        if row["system"] in STOCHASTIC_SYSTEMS
+    ]
+    deterministic_rows = [
+        {
+            "base_seed": row["base_seed"],
+            "system": row["system"],
+            "group_id": row["group_id"],
+            "metrics": row["metrics"],
+        }
+        for row in report["per_query"]
+        if row["system"] == "B1W"
+    ]
+    rows = add_deterministic_baseline_rows(stochastic_rows, deterministic_rows)
+    summary, per_seed, query_effects = compute_paired_statistics(
+        rows,
+        bootstrap_samples=10000,
+        permutation_samples=10000,
+    )
+    write_json(output / "paired_statistics.json", summary)
+    write_jsonl(output / "statistics_input.jsonl", rows)
+    write_jsonl(output / "paired_per_seed.jsonl", per_seed)
+    write_jsonl(output / "query_effects.jsonl", query_effects)
+    by_key = {
+        (row["base_seed"], row["system"], row["group_id"]): row["metrics"]
+        for row in stochastic_rows
+    }
+    supplementary = []
+    for seed in SEEDS:
+        for group_id in sorted({row["group_id"] for row in stochastic_rows}):
+            for system_a, system_b in itertools.combinations(SOURCE_STOCHASTIC_SYSTEMS, 2):
+                metrics_a = by_key[seed, system_a, group_id]
+                metrics_b = by_key[seed, system_b, group_id]
+                supplementary.append(
+                    {
+                        "base_seed": seed,
+                        "group_id": group_id,
+                        "system_a": system_a,
+                        "system_b": system_b,
+                        "delta_a_minus_b": {
+                            metric: metrics_a[metric] - metrics_b[metric]
+                            for metric in METRIC_NAMES
+                        },
+                    }
+                )
+    supplementary.sort(
+        key=lambda row: (
+            row["base_seed"], row["group_id"], row["system_a"], row["system_b"]
+        )
+    )
+    write_jsonl(output / "supplementary_pairwise.jsonl", supplementary)
+    return summary
+
+
+def write_strict_adore_sensitivity(root: Path, output: Path, report: dict) -> dict:
+    config, _ = load_config(root / "configs/retrieval_eval.yaml")
+    groups = build_deduplicated_groups(config)
+    strict_dir = root / "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed0"
+    strict = score_deduplicated_run(strict_dir, groups)
+    stochastic_rows = [
+        {
+            "base_seed": 0,
+            "system": "ADORE",
+            "group_id": row["group_id"],
+            "metrics": row["metrics"],
+        }
+        for row in strict["per_query"]
+        if row["system"] == "ADORE"
+    ]
+    deterministic_rows = [
+        {
+            "base_seed": row["base_seed"],
+            "system": row["system"],
+            "group_id": row["group_id"],
+            "metrics": row["metrics"],
+        }
+        for row in report["per_query"]
+        if row["system"] == "B1W"
+    ]
+    rows = add_deterministic_baseline_rows(stochastic_rows, deterministic_rows)
+    summary, _, _ = compute_paired_statistics(
+        rows,
+        bootstrap_samples=10000,
+        permutation_samples=10000,
+        comparisons=(("adore_strict_seed0_vs_b1w", "ADORE", "B1W"),),
+    )
+    summary["sensitivity"] = {
+        "configuration": "original strict ADORE without length retry2",
+        "query_groups": 544,
+        "technical_failures": strict["system_summaries"]["ADORE"]["technical_failures"],
+        "source_run": strict_dir.name,
+        "source_adore_run": strict_dir.relative_to(root).as_posix(),
+        "source_adore_manifest_sha256": strict["artifact_sha256"]["manifest.json"],
+        "strict_adore_mean_recall60": strict["system_summaries"]["ADORE"]["metrics"]["Final_Recall@60"],
+        "failed_groups_metric_policy": "zero",
+        "seed_count": 1,
+        "not_part_of_primary_three_seed_holm_family": True,
+        "reason": "One-seed strict-ADORE sensitivity; primary seed0 uses the disclosed ADORE-retry2 composite.",
+    }
+    write_json(output / "strict_adore_sensitivity.json", summary)
+    return summary
+
+
+def audit_statistics(root: Path, output: Path, report: dict) -> dict:
+    stats_dir = output
     summary = _read_json(stats_dir / "paired_statistics.json")
     protocol = summary["protocol"]
     required_protocol = {
@@ -1311,8 +1425,7 @@ def audit_statistics(root: Path, output: Path) -> dict:
     ):
         if value > tolerance:
             raise RuntimeError(f"Independent statistical audit failed for {label}: {value}")
-    aggregate_dir = legacy / "legacy544_stochastic_aggregate"
-    supplementary = read_jsonl(aggregate_dir / "paired_per_query_comparisons.jsonl")
+    supplementary = read_jsonl(output / "supplementary_pairwise.jsonl")
     supplementary_keys = {
         (row["base_seed"], row["group_id"], row["system_a"], row["system_b"])
         for row in supplementary
@@ -1322,27 +1435,21 @@ def audit_statistics(root: Path, output: Path) -> dict:
         raise RuntimeError("Supplementary 36-pair aggregate is incomplete or duplicated")
     if any(any(key in row for key in ("permutation_p", "holm_adjusted_p", "bootstrap_95_ci")) for row in supplementary):
         raise RuntimeError("Unexpected inferential fields in supplementary raw-pair artifact")
-    strict = _read_json(legacy / "strict_adore_sensitivity/paired_statistics.json")
+    strict = _read_json(output / "strict_adore_sensitivity.json")
     if strict["protocol"]["query_count"] != 544 or strict["protocol"]["seed_count"] != 1 or len(strict["comparisons"]) != 1:
         raise RuntimeError("Strict ADORE sensitivity scope differs from one-seed 544-group analysis")
     if not strict.get("sensitivity", {}).get("not_part_of_primary_three_seed_holm_family"):
         raise RuntimeError("Strict ADORE sensitivity is not explicitly outside the primary Holm family")
-    full_metrics = _read_json(legacy / "legacy544_report/full_metrics.json")
-    smoke = _read_json(legacy / "smoke_full_comparison.json")
-    smoke_discrepancies = []
+    full_metrics = report
+    smoke = _read_json(root / ANALYSIS_RELATIVE / "smoke_full_comparison.json")
+    smoke_full_scope = []
     for system in ("MuGI-Hybrid-RRF", "MuGI-Dense-Jina"):
-        smoke_value = smoke["legacy_full544"][system]
-        full_value = full_metrics["systems"][system]["aggregate"]["Final_Recall@60"]["mean"]
-        discrepancy = smoke_value - full_value
-        if abs(discrepancy) > 1e-8:
-            raise RuntimeError(f"Material smoke/full numerical mismatch for {system}: {discrepancy}")
-        smoke_discrepancies.append(
+        smoke_full_scope.append(
             {
                 "system": system,
-                "smoke_full_artifact": smoke_value,
-                "full_metrics": full_value,
-                "difference": discrepancy,
-                "same_at_four_decimal_places": round(smoke_value, 4) == round(full_value, 4),
+                "smoke32": smoke["systems"][system]["smoke"],
+                "original_full548": smoke["systems"][system]["full"],
+                "deduplicated_full544": full_metrics["systems"][system]["aggregate"]["metrics"]["Final_Recall@60"]["mean"],
             }
         )
     result = {
@@ -1381,12 +1488,12 @@ def audit_statistics(root: Path, output: Path) -> dict:
             "strict ADORE seed0 sensitivity outside the primary seven-comparison Holm family",
             "supplementary 36-pair raw same-seed aggregate",
         ],
-        "exploratory_smoke_full_numerical_discrepancies": {
-            "note": "The existing exploratory smoke_full_comparison.json differs from full_metrics.json below 5e-9 for both Hybrid and MuGI-Dense. The source file is unchanged; primary tables use full_metrics.json. Differences above 1e-8 fail the audit.",
-            "items": smoke_discrepancies,
+        "exploratory_smoke_full_scope": {
+            "note": "Smoke32, original full548 execution and deduplicated544 scoring are reported separately; no new full run is implied.",
+            "items": smoke_full_scope,
         },
         "supplementary_36_pair": {
-            "path": _relative(root, aggregate_dir / "paired_per_query_comparisons.jsonl"),
+            "path": "supplementary_pairwise.jsonl",
             "rows": len(supplementary),
             "unique_pairs": len(pair_names),
             "contains_only_raw_same_seed_differences": True,
@@ -1423,13 +1530,13 @@ def verify_final_integrity(root: Path, output: Path, input_integrity: dict, sour
         "git_commit_at_completion": _git_commit(root),
         "protected_file_checks": len(records),
         "protected_hashes_unchanged": True,
-        "primary_article_analysis_unchanged": file_sha256(root / LEGACY_RELATIVE / "article_analysis.md") == source_manifest["primary_analysis_sha256"],
+        "primary_report_unchanged": file_sha256(root / source_manifest["primary_analysis"]) == source_manifest["primary_analysis_sha256"],
         "new_llm_calls": 0,
         "new_full_retrieval_runs": 0,
         "new_adore_runs": 0,
     }
-    if not result["primary_article_analysis_unchanged"]:
-        raise RuntimeError("Primary article_analysis.md changed")
+    if not result["primary_report_unchanged"]:
+        raise RuntimeError("Primary deduplicated report changed")
     write_json(output / "final_integrity.json", result)
     return result
 
@@ -1440,17 +1547,28 @@ def write_sha256sums(output: Path) -> None:
     (output / "SHA256SUMS").write_text(content, encoding="utf-8")
 
 
-def build_article_supplement(root: Path, output: Path) -> None:
+def build_article_supplement(root: Path, output: Path, deduplicated_report: Path) -> None:
     root = root.resolve()
+    output = output.resolve()
+    output.relative_to(root)
     if output.exists():
         raise FileExistsError(f"Supplement destination already exists: {output}")
+    report = _read_json(deduplicated_report)
+    if report.get("query_groups") != DEDUPLICATED_GROUP_COUNT or report.get("source_query_groups") != GROUP_COUNT:
+        raise RuntimeError("Deduplicated report must map 548 source groups to 544 scoring groups")
+    if report.get("grouping_protocol") != "punctuation-stripped-representative-union-qrels":
+        raise RuntimeError("Unexpected deduplicated grouping protocol")
     output.mkdir(parents=True)
+    packaged_report = output / DEDUPLICATED_REPORT_NAME
+    write_json(packaged_report, report)
     input_integrity = write_input_integrity(root, output)
-    pairs, source_manifest = discover_run_lineage(root, output)
-    relevance, group_metadata = build_legacy_relevance(root)
+    pairs, source_manifest = discover_run_lineage(root, output, report, packaged_report)
+    relevance, group_metadata = build_deduplicated_relevance(root)
     write_dataset_assets(root, output, relevance, group_metadata)
-    analyze_runs(root, output, pairs, relevance, group_metadata)
-    audit_statistics(root, output)
+    analyze_runs(root, output, pairs, relevance, group_metadata, report)
+    write_primary_statistics(output, report)
+    write_strict_adore_sensitivity(root, output, report)
+    audit_statistics(root, output, report)
     from retrieval_eval.article_supplement_report import write_publication_files
 
     write_publication_files(root, output, source_manifest)
@@ -1462,8 +1580,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default=".")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--deduplicated-report", required=True)
     args = parser.parse_args()
-    build_article_supplement(Path(args.root), Path(args.output))
+    build_article_supplement(
+        Path(args.root),
+        Path(args.output),
+        Path(args.deduplicated_report),
+    )
     print(json.dumps({"status": "complete", "output": args.output}, ensure_ascii=False))
 
 

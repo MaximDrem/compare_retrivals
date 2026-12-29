@@ -2,8 +2,8 @@
 
 ## Analysis identity and scope
 
-- Supplement analysis git commit: `187fb9a63e0a33b43da897ecc7580b27021c2c6c`.
-- Primary scoring: 544 legacy punctuation-stripped answerable groups; seeds 0/1/2; no run limit; unique-query macro metrics.
+- Supplement analysis git commit: `5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509`.
+- Primary scoring: 544 deduplicated punctuation-stripped answerable groups; seeds 0/1/2; no run limit; unique-query macro metrics.
 - This supplement is derived offline analysis, not a new independent experiment. No LLM, full retrieval, ADORE, embedding or reranker calls were executed.
 - Historical full runs may have different git revisions and dirty states. Their run-specific source hashes are in `reproducibility_manifest.json` and sanitized manifests; the supplement commit is not misrepresented as the original execution commit.
 - Accepted ADORE seed0 is the disclosed retry2 composite. Strict and replacement component manifests and hashes are retained separately.
@@ -71,16 +71,26 @@ Jina dense encoding uses `task=retrieval`, query prompt `query`, index document 
 ## Original versus derived artifacts
 
 1. **Original full runs:** 548 intermediate groups; contain original model calls, predictions, traces, raw responses and latency. They remain local and are listed with run IDs, relative paths, sizes and hashes in `raw_artifact_manifest.json`.
-2. **Legacy544 derived runs:** representative prediction reuse with union qrels and zero new LLM calls. Their sanitized manifests/configs and report inputs are included under `manifests/` and `derived_inputs/`.
+2. **Deduplicated metrics/latency:** one JSON report computed directly from the original runs with representative prediction reuse, union qrels and zero new LLM calls. No derived run directories, copied predictions or copied traces are created.
 3. **This supplement:** document inventory, question/qrels/chunk audits, Hybrid/RRF and pre/post-reranker per-query/aggregate diagnostics, and independent statistical verification. These are newly derived analysis artifacts, not new systems or fresh full runs.
 
 ## Commands
 
-Rebuild this supplement into a **new empty destination** from the repository root:
+Compute the single 544-group report directly from the original 548-group runs, then rebuild this supplement into a **new empty destination**. The scoring command writes one file, requires an existing parent directory and creates no run directories:
 
 ```bash
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src venv/bin/python -m retrieval_eval.deduplicated_scoring \
+  --config configs/retrieval_eval.yaml \
+  --deterministic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_deterministic \
+  --stochastic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_stochastic_seed0 \
+  --stochastic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed1 \
+  --stochastic-run var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed2 \
+  --output var/benchmark/final/evaluation/retrieval/deduplicated544_metrics_latency_rebuilt.json
+
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src venv/bin/python -m retrieval_eval.article_supplement \
-  --root . --output var/benchmark/final/evaluation/retrieval/article_ready_supplement_rebuilt
+  --root . \
+  --deduplicated-report var/benchmark/final/evaluation/retrieval/deduplicated544_metrics_latency_rebuilt.json \
+  --output var/benchmark/final/evaluation/retrieval/article_ready_supplement_rebuilt
 ```
 
 Run tests:
@@ -103,29 +113,7 @@ JAVA_HOME="$PWD/jdk21" PATH="$PWD/jdk21/bin:$PATH" PYTHONPATH=src venv/bin/pytho
   --run-prefix NEW_FULL_RUN_PREFIX
 ```
 
-Legacy544 representative rescoring, seed aggregation and primary inference can be rerun from saved full-run artifacts without model calls. The following paths assume a new derived root `var/benchmark/final/evaluation/retrieval/legacy544_rebuilt`; do not point them at the existing primary analysis:
-
-```bash
-PYTHONPATH=src venv/bin/python -m retrieval_eval.legacy_grouping \
-  --config configs/retrieval_eval.yaml \
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_deterministic \
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_stochastic_seed0 \
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed1 \
-  --input var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_stochastic_seed2 \
-  --output-root var/benchmark/final/evaluation/retrieval/legacy544_rebuilt
-
-PYTHONPATH=src venv/bin/python -m retrieval_eval.seed_aggregate \
-  --run-dir var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_retry2_stochastic_seed0 \
-  --run-dir var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_stochastic_seed1 \
-  --run-dir var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_stochastic_seed2 \
-  --output var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/stochastic_aggregate
-
-PYTHONPATH=src venv/bin/python -m retrieval_eval.paired_statistics \
-  --input var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/stochastic_aggregate/per_query_by_seed.jsonl \
-  --deterministic-per-query var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/full_primary_np3_mtp2_deterministic/per_query_metrics.jsonl \
-  --output var/benchmark/final/evaluation/retrieval/legacy544_rebuilt/paired_statistics \
-  --bootstrap-samples 10000 --permutation-samples 10000
-```
+Primary seven-comparison inference and the supplementary pairwise aggregate are rebuilt by `retrieval_eval.article_supplement` from the same single report. No `seed_aggregate` output root or scoring run directory is required.
 
 Exact source IDs, component policies and hashes are in the manifests; do not substitute another run silently. Full-run reproduction additionally requires the pinned local model/runtime and is not bitwise guaranteed merely by fixed seeds.
 

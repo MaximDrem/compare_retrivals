@@ -110,7 +110,7 @@
   "qrel_marked_chunks_in_duplicate_clusters": 0,
   "duplicate_clusters_with_asymmetric_qrel_coverage": 0,
   "asymmetric_qrel_duplicate_clusters": [],
-  "legacy_duplicate_query_groups": 62,
+  "deduplicated_duplicate_query_groups": 62,
   "punctuation_split_groups": 4,
   "punctuation_split_groups_with_identical_qrels": 4,
   "duplicate_query_conflicts": 0,

@@ -70,7 +70,7 @@ Valid `base_seed` values are 0, 1 and 2. The CLI accepts `--base-seed`; config a
 | ADORE | `(SHA256(call identity) + base_seed) & 0x7fffffff` |
 | AR systems, outside primary full | existing `AR base + SHA256(identity)`, with common base injected in shared settings factory; AR source unchanged |
 
-At `base_seed=0`, every legacy derivation is unchanged. Seeds 1 and 2 deterministically shift every per-call seed. Call identities do not contain base_seed and remain stable across schedules.
+At `base_seed=0`, every baseline derivation is unchanged. Seeds 1 and 2 deterministically shift every per-call seed. Call identities do not contain base_seed and remain stable across schedules.
 
 Dependent systems require their source systems in the same run, earlier in system order, with the same base_seed. Runner rejects target-only and standalone disk reuse. In-run source manifests carry base_seed and query count. Generations or rankings from another seed or run are forbidden.
 
@@ -78,16 +78,17 @@ Dependent systems require their source systems in the same run, earlier in syste
 
 The frozen runtime is **three client in-flight calls, server `-np 3 -c 147456`, 49152 tokens/slot, and `--spec-draft-n-max 2`**. ADORE additionally uses at most two retries only when `finish_reason=length`; model, prompts, sampler and token limits are unchanged. The accepted np3/MTP2 pilot took 2269.03 seconds. np6/MTP4 took 2268.09 seconds and np3/MTP4 took 2269.60 seconds: neither change improved throughput, so they are development experiments only.
 
-The full execution used manually completed unlimited stages over 548 intermediate punctuation-sensitive groups. The final article protocol subsequently restored the original 544 punctuation-stripped groups by reusing saved representative predictions and identical union qrels, without new LLM calls. The 548-group aggregate and report are development history only.
+The full execution used manually completed unlimited stages over 548 punctuation-sensitive groups. Final quality and representative-subset latency are computed offline over 544 punctuation-stripped groups directly from the original predictions and traces, with union qrels and no new LLM calls. Original run artifacts and 548-group wall-clock reports remain unchanged and are not mixed with derived scoring directories.
 
 Seed 0 is an explicitly disclosed composite: all non-ADORE systems come from `full_primary_np3_mtp2_stochastic_seed0`, while technically failed ADORE was replaced by `full_primary_np3_mtp2_retry2_adore_seed0`. Retry2 was introduced post hoc after the eight original failures and frozen before replacement; this was not selection by metrics. Composite seed0 is not an ordinary strict run and is accompanied by strict-ADORE paired sensitivity. All retained systems and final seeds have zero failures only under this disclosed retry policy.
 
-Final legacy544 analysis root: `full_primary_np3_mtp2_retry2_analysis/legacy544/`. Final stochastic aggregate: `legacy544_stochastic_aggregate/seed_metrics.json`. Combined report: `legacy544_report/full_metrics.json`. Article analysis: `legacy544/article_analysis.md`. One orchestrator performs, in order:
+Final deduplicated metrics and latency are stored in the single report `article_ready_supplement/deduplicated544_metrics_latency.json`; the article entry point is `article_ready_supplement/article_supplement.md`. No derived scoring run directories are used. The original orchestrator performs, in order:
 
 1. one unlimited deterministic run for `BM25,BM25+RM3,Dense-Jina,B1W`;
 2. unlimited stochastic runs for the nine-system matrix at base seeds 0, 1 and 2;
 3. per-run runtime, completeness, scheduler, provenance and lineage validation;
-4. seed aggregation and the combined 13-system `full_metrics.json` report.
+4. seed aggregation and the original combined 13-system 548-group `full_metrics.json` report;
+5. direct single-file 544-group scoring and latency aggregation through `retrieval_eval.deduplicated_scoring`, without creating run directories.
 
 AR-1 and AR-1-QA are excluded. Any technical failure, incomplete group, request/raw-response mismatch, scheduler violation or runtime change stops the protocol before the next stage. Existing destinations are never overwritten.
 
@@ -95,12 +96,12 @@ Run only after explicit full-run confirmation:
 
 ```bash
 JAVA_HOME="$PWD/jdk21" PATH="$PWD/jdk21/bin:$PATH" PYTHONPATH=src \
-  /home/maksi/retrival_comparison/venv/bin/python -m retrieval_eval.full_protocol \
+  venv/bin/python -m retrieval_eval.full_protocol \
   --config configs/retrieval_eval.yaml \
   --run-prefix full_primary_np3_mtp2_retry2
 ```
 
-The command has no `--limit`: all answerable groups are required. The final report is `full_primary_np3_mtp2_retry2_report/full_metrics.json` under the configured evaluation output directory; per-run artifacts and the stochastic aggregate remain separate.
+The command has no `--limit`: all answerable groups are required. The original execution report is `full_primary_np3_mtp2_retry2_report/full_metrics.json` under the configured evaluation output directory. The final 544-group report is generated separately by `retrieval_eval.deduplicated_scoring` as one JSON file in an existing analysis directory; the exact command is recorded in `article_ready_supplement/REPRODUCIBILITY.md`.
 
 ## Frozen parallel runtime protocol
 

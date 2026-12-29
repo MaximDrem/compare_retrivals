@@ -1,73 +1,104 @@
 {
-  "schema_version": 2,
-  "primary_protocol": "restored legacy punctuation-stripped grouping with 544 answerable groups",
-  "new_llm_calls": 0,
-  "questions_qrels_inputs_changed": false,
-  "reason_for_548": "The intermediate protocol preserved question marks and split four legacy clusters, giving four punctuation variants double weight.",
-  "resolution": "The original normalization, representative selection and qrels union were restored. Saved representative rankings were reused; no evaluation generation was rerun.",
-  "representative_rule": "First question row within each legacy group, matching saved score_retrieval.py questions[present[0]].",
-  "qrels_rule": "Per-chunk maximum across all variants.",
-  "qrels_equal_in_all_four_split_clusters": true,
+  "schema_version": 1,
+  "conclusion": "The inputs and answerable filter did not change. The old report merged punctuation-only query variants; the current loader preserves question marks. Four old clusters split into two groups each, increasing 544 to 548.",
+  "old_protocol": {
+    "answerable_unique_query_groups": 544,
+    "normalization": "re.sub(r'[^a-zа-яё0-9]+', ' ', text.casefold()).strip()",
+    "normalized_unique_queries_including_unresolved": 556,
+    "unresolved_groups": 12,
+    "source": "saved score_retrieval.py and saved old protocol report"
+  },
+  "current_protocol": {
+    "answerable_unique_query_groups": 548,
+    "normalization": "' '.join(text.casefold().split())",
+    "normalized_unique_queries_including_unresolved": 560,
+    "unresolved_groups": 12,
+    "source": "src/retrieval_eval/dataset.py"
+  },
+  "unchanged_inputs": {
+    "questions": 630,
+    "questions_with_ground_truth": 617,
+    "answerable_rows": 617,
+    "qrels_unique": 1047,
+    "questions_sha256": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
+    "coverage_sha256": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
+    "qrels_sha256": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212",
+    "benchmark_manifest_sha256": "bf39fb64fea3bb8e186f15ca4c814953d277fdf32405fac7acf20d7f8e293a36",
+    "dataset_py_sha256": "da3a6b0bb953c96ac5f47ab745006f45860a654b73b7dd17cda81a21fea29092",
+    "same_hashes_observed_in_saved_2026_12_04_smoke": true
+  },
   "split_clusters": [
     {
-      "legacy_group_id": "кем утверждено заключение впо",
-      "representative_query": "кем утверждено заключение ВПО?",
-      "representative_current_group_id": "query_20d539d504eddbaf",
-      "removed_duplicate_weight_group_id": "query_228375eac666432c",
-      "question_ids": [
-        "row_0010",
-        "row_0339"
-      ],
-      "qrels_equal": true,
-      "union_relevant_chunks": 1
+      "additional_current_group_id": "query_52c5cab265301e7a",
+      "split_peer_group_id": "query_26bdb2f9811dbe7d",
+      "old_merged_variants": [
+        {
+          "row_id": "row_0459",
+          "query": "что такое ведомственный проект"
+        },
+        {
+          "row_id": "row_0020",
+          "query": "Что такое ведомственный проект?"
+        }
+      ]
     },
     {
-      "legacy_group_id": "что такое ведомственный проект",
-      "representative_query": "Что такое ведомственный проект?",
-      "representative_current_group_id": "query_26bdb2f9811dbe7d",
-      "removed_duplicate_weight_group_id": "query_52c5cab265301e7a",
-      "question_ids": [
-        "row_0020",
-        "row_0459"
-      ],
-      "qrels_equal": true,
-      "union_relevant_chunks": 2
+      "additional_current_group_id": "query_228375eac666432c",
+      "split_peer_group_id": "query_20d539d504eddbaf",
+      "old_merged_variants": [
+        {
+          "row_id": "row_0339",
+          "query": "кем утверждено заключение ВПО"
+        },
+        {
+          "row_id": "row_0010",
+          "query": "кем утверждено заключение ВПО?"
+        }
+      ]
     },
     {
-      "legacy_group_id": "что такое национальные проекты",
-      "representative_query": "что такое национальные проекты",
-      "representative_current_group_id": "query_245e5e2f79e230f3",
-      "removed_duplicate_weight_group_id": "query_6828d63a94995a28",
-      "question_ids": [
-        "row_0383",
-        "row_0457",
-        "row_0486"
-      ],
-      "qrels_equal": true,
-      "union_relevant_chunks": 3
+      "additional_current_group_id": "query_245e5e2f79e230f3",
+      "split_peer_group_id": "query_6828d63a94995a28",
+      "old_merged_variants": [
+        {
+          "row_id": "row_0383",
+          "query": "что такое национальные проекты"
+        },
+        {
+          "row_id": "row_0457",
+          "query": "Что такое национальные проекты?"
+        },
+        {
+          "row_id": "row_0486",
+          "query": "Что такое национальные проекты?"
+        }
+      ]
     },
     {
-      "legacy_group_id": "что такое прокси показатель",
-      "representative_query": "Что такое прокси-показатель?",
-      "representative_current_group_id": "query_f2310b874ba6321d",
-      "removed_duplicate_weight_group_id": "query_34b8cff386064272",
-      "question_ids": [
-        "row_0027",
-        "row_0414",
-        "row_0569",
-        "row_0592"
-      ],
-      "qrels_equal": true,
-      "union_relevant_chunks": 4
+      "additional_current_group_id": "query_34b8cff386064272",
+      "split_peer_group_id": "query_f2310b874ba6321d",
+      "old_merged_variants": [
+        {
+          "row_id": "row_0569",
+          "query": "что такое прокси-показатель"
+        },
+        {
+          "row_id": "row_0027",
+          "query": "что такое прокси-показатель?"
+        },
+        {
+          "row_id": "row_0414",
+          "query": "что такое прокси-показатель?"
+        },
+        {
+          "row_id": "row_0592",
+          "query": "что такое прокси-показатель?"
+        }
+      ]
     }
   ],
-  "input_sha256": {
-    "questions": "aff110752180fcbad3323dea034f659fc8f46ce628f714eee7b34e5e0d7c4d23",
-    "coverage": "2ee6c4673410c9e17dafeadbcd949527884e64f4a129e75cd9410eb63a33036a",
-    "qrels": "a162f4be821ee5c7deb26217fd6d867a6f5f07bc1906e834f222044cd4985212",
-    "benchmark_manifest": "bf39fb64fea3bb8e186f15ca4c814953d277fdf32405fac7acf20d7f8e293a36"
-  },
-  "reporting_rule": "The article uses 544 throughout. The intermediate 548-group analysis is development history and is not mixed into final tables.",
-  "complete_old_group_id_list_available": false,
-  "reconstruction_verified_by": "Applying legacy normalization to unchanged inputs yields 544 groups and exactly these four two-way splits."
+  "added_questions": 0,
+  "deleted_questions": 0,
+  "changed_qrels": 0,
+  "methodological_note": "No complete old 544-group ID list survived. The four splits were deterministically reconstructed by applying the saved old normalization to unchanged frozen inputs. Old IDs were normalized text; current IDs are query_<sha256-prefix>."
 }

@@ -46,27 +46,25 @@
     "strict ADORE seed0 sensitivity outside the primary seven-comparison Holm family",
     "supplementary 36-pair raw same-seed aggregate"
   ],
-  "exploratory_smoke_full_numerical_discrepancies": {
-    "note": "The existing exploratory smoke_full_comparison.json differs from full_metrics.json below 5e-9 for both Hybrid and MuGI-Dense. The source file is unchanged; primary tables use full_metrics.json. Differences above 1e-8 fail the audit.",
+  "exploratory_smoke_full_scope": {
+    "note": "Smoke32, original full548 execution and deduplicated544 scoring are reported separately; no new full run is implied.",
     "items": [
       {
         "system": "MuGI-Hybrid-RRF",
-        "smoke_full_artifact": 0.9026639775309852,
-        "full_metrics": 0.9026639822595706,
-        "difference": -4.72858541211707e-09,
-        "same_at_four_decimal_places": true
+        "smoke32": 0.9036458333333334,
+        "original_full548": 0.9027662601626016,
+        "deduplicated_full544": 0.9026639822595706
       },
       {
         "system": "MuGI-Dense-Jina",
-        "smoke_full_artifact": 0.8699331768292683,
-        "full_metrics": 0.8699331816059757,
-        "difference": -4.776707362985633e-09,
-        "same_at_four_decimal_places": true
+        "smoke32": 0.9140625,
+        "original_full548": 0.8702736992700729,
+        "deduplicated_full544": 0.8699331816059757
       }
     ]
   },
   "supplementary_36_pair": {
-    "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/legacy544_stochastic_aggregate/paired_per_query_comparisons.jsonl",
+    "path": "supplementary_pairwise.jsonl",
     "rows": 58752,
     "unique_pairs": 36,
     "contains_only_raw_same_seed_differences": true,
@@ -75,22 +73,22 @@
   "synthetic_reference_test": "tests/test_paired_statistics.py::test_seed_averaging_differs_from_seed_query_pseudoreplication",
   "source_artifacts": {
     "paired_statistics.json": {
-      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/paired_statistics.json",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_deduplicated_tmp/paired_statistics.json",
       "sha256": "7d537961c1f3593ec68d8b01bc252113cf8e6c1caf94976723ae4884d1793b6d",
       "size_bytes": 26257
     },
     "statistics_input.jsonl": {
-      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/statistics_input.jsonl",
-      "sha256": "0511f0837d780d97b8f35dcd5e1733043a54983a9b0d72a8869d34d8fd3eaf2b",
-      "size_bytes": 7373351
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_deduplicated_tmp/statistics_input.jsonl",
+      "sha256": "12919d187ebe1c8241c1d6900b1c2c84e227c25e91d384bab62febf4333cc5fe",
+      "size_bytes": 5253383
     },
     "paired_per_seed.jsonl": {
-      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/paired_per_seed.jsonl",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_deduplicated_tmp/paired_per_seed.jsonl",
       "sha256": "43d2f008abbbf085ce5eadada7b0b1a7532bc6c4de75952dabd55a22b5e3203a",
       "size_bytes": 15332262
     },
     "query_effects.jsonl": {
-      "path": "var/benchmark/final/evaluation/retrieval/full_primary_np3_mtp2_retry2_analysis/legacy544/paired_statistics/query_effects.jsonl",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_deduplicated_tmp/query_effects.jsonl",
       "sha256": "2f79acee290889a03674d202f38d87e889643ec7216436011d0b26f9313030aa",
       "size_bytes": 5364952
     }
