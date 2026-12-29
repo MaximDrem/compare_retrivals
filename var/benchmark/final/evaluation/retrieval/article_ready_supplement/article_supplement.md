@@ -96,6 +96,29 @@ Code inspection confirms that the runner passes `group.query` (the original repr
 Values are computed directly from the original 548-group run traces after selecting one representative for each of the final 544 groups. For stochastic systems, cells are means of the three per-seed statistics; seeds are not pooled into 1,632 independent query rows. The p95 statistic uses the same nearest-rank definition as the original runner. These are per-query latency distributions, **not wall-clock time for an independently executed 544-group run**. Queueing and reranker-lock waiting remain included, and original run wall-clock stays attached to the 548-group execution scope. Full per-seed values for retrieval, retrieval-own, retrieval-source, rerank and total are in `deduplicated544_metrics_latency.json`.
 
 
+### Operational calls on 544 groups
+
+| System | LLM calls/query | BM25 calls/query | Dense calls/query | Internal reranker calls/query |
+|---|---:|---:|---:|---:|
+| BM25 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| BM25+RM3 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| Query2doc | 1.0000 | 0.0000 | 0.0000 | 0.0000 |
+| Query2doc-Dense-Jina | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| CSQE | 2.0000 | 0.0000 | 0.0000 | 0.0000 |
+| CSQE-Dense-Jina | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| ADORE-retry2 | 40.2800 | 5.4436 | 0.0000 | 0.0000 |
+| MuGI | 5.0000 | 0.0000 | 0.0000 | 0.0000 |
+| MuGI-Dense-Jina | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| MuGI-Hybrid-RRF | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| Dense-Jina | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| HyDE | 8.0000 | 0.0000 | 0.0000 | 0.0000 |
+| B1W | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+
+LLM counts are recomputed from each original run's `llm_calls.jsonl`, grouped by `system` and `call_identity.query`, then joined to the selected representative groups. Full source totals are checked against scheduler counters before deduplication; no count is extrapolated from 548 groups. ADORE-retry2 totals on 544 groups are 21948/21866/21923 for seeds 0/1/2, with a mean of 40.2800 calls/query and mean total 21912.33 calls per seed. Mean retry totals per seed are retry 0: 21883.0000, retry 1: 28.6667, retry 2: 0.6667.
+
+Other columns are saved retriever-trace counters; ADORE `bm25_calls` is mapped to `bm25_search_calls`. Missing counters remain zero under the original efficiency schema and are not reconstructed. Per-seed and aggregate retry counts, technical failure rates, and candidate/accepted/final output-size distributions are retained in `deduplicated544_metrics_latency.json`. Primary accepted runs have zero technical failures; strict-ADORE failures remain confined to sensitivity analysis.
+
+
 ### Independent statistical audit
 
 Effects are first formed within each seed and query group, then averaged across seeds within each group. Only the 544 query groups are resampled or sign-flipped; three stochastic seeds do not create 1,632 independent rows. The saved primary analysis uses 10,000 paired query-group bootstrap resamples for a percentile 95% CI and 10,000 two-sided sign-flip permutations with the plus-one Monte Carlo correction. Raw permutation p-values and Holm-adjusted p-values are retained. Holm is applied to seven predefined comparisons separately for each metric.
@@ -119,8 +142,8 @@ The 36-pair supplementary file contains 58,752 raw same-seed/group differences a
 
 ## Reproducibility and limitations
 
-`REPRODUCIBILITY.md` records the analysis git commit (`5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
+`REPRODUCIBILITY.md` records the analysis git commit (`94508cf0908a23e1d894259eb71fc848e7f1994a`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
 
-The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
+The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces, `llm_calls.jsonl` provenance and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
 
 There is **no independent external held-out test**. The benchmark is Russian and domain-specific; model/prompt development and smoke runs used the same domain. Query-group independence is approximate because semantically related groups may remain. The current audit is limited to exact normalized-text duplication; no semantic duplicate claim is made. Unjudged chunks are scored as non-positive, so incomplete pooling can bias recall downward. Точное число и квалификация экспертов, дата сбора вопросов, детальные правила аннотации и разрешения споров, полный исторический pooling и официальные URL по каждому документу остаются открытыми для полного методологического описания.

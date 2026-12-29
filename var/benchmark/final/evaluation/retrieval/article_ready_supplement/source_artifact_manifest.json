@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
-  "git_commit": "5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509",
+  "git_commit": "94508cf0908a23e1d894259eb71fc848e7f1994a",
   "primary_analysis": "var/benchmark/final/evaluation/retrieval/article_ready_supplement/deduplicated544_metrics_latency.json",
-  "primary_analysis_sha256": "9ad9b5c60607fadbc9dc7eba69dd38599d22e9a14a120badc63a304414c05b0d",
+  "primary_analysis_sha256": "1d2554a37f7081739f3e4077e9428f4f37c8afd61d6e4b66c6854bc721b325c6",
   "protocol_manifest": {
     "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement/deduplicated544_metrics_latency.json",
-    "sha256": "9ad9b5c60607fadbc9dc7eba69dd38599d22e9a14a120badc63a304414c05b0d",
-    "size_bytes": 17646681
+    "sha256": "1d2554a37f7081739f3e4077e9428f4f37c8afd61d6e4b66c6854bc721b325c6",
+    "size_bytes": 20991339
   },
   "full_metrics": {
     "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement/deduplicated544_metrics_latency.json",
-    "sha256": "9ad9b5c60607fadbc9dc7eba69dd38599d22e9a14a120badc63a304414c05b0d",
-    "size_bytes": 17646681
+    "sha256": "1d2554a37f7081739f3e4077e9428f4f37c8afd61d6e4b66c6854bc721b325c6",
+    "size_bytes": 20991339
   },
   "run_lineage": {
     "raw__full_primary_np3_mtp2_deterministic": {

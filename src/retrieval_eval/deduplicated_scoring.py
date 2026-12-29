@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from retrieval_eval.config import EvalConfig, load_config
@@ -15,6 +16,7 @@ from retrieval_eval.metrics import score_ranking
 from retrieval_eval.runner import (
     METRIC_NAMES,
     PRIMARY_FULL_SYSTEM_NAMES,
+    _distribution,
     _system_summary,
 )
 from retrieval_eval.seed_aggregate import _distribution as seed_distribution
@@ -24,6 +26,12 @@ from retrieval_eval.types import QueryGroup
 DEDUPLICATED_GROUP_COUNT = 544
 SOURCE_GROUP_COUNT = 548
 LATENCY_FIELDS = ("retrieval", "retrieval_own", "retrieval_source", "rerank", "total")
+CALL_FIELDS = (
+    "llm_calls",
+    "bm25_search_calls",
+    "dense_search_calls",
+    "internal_reranker_calls",
+)
 
 
 def deduplicate_query(text: str) -> str:
@@ -114,6 +122,7 @@ def _validate_source_artifacts(run_dir: Path, manifest: dict) -> dict:
         "predictions.jsonl",
         "traces.jsonl",
         "per_query_metrics.jsonl",
+        "llm_calls.jsonl",
         "metrics.json",
         "config.yaml",
     ):
@@ -127,6 +136,63 @@ def _validate_source_artifacts(run_dir: Path, manifest: dict) -> dict:
         hashes[name] = digest
     hashes["manifest.json"] = file_sha256(run_dir / "manifest.json")
     return hashes
+
+
+def _load_llm_call_counts(
+    run_dir: Path,
+    predictions: dict,
+    systems: list[str],
+    base_seed: int,
+    expected_total: int,
+) -> tuple[Counter, dict, int]:
+    query_to_group = {}
+    for (system, group_id), prediction in predictions.items():
+        if system not in systems:
+            continue
+        key = (system, prediction["query"])
+        if key in query_to_group and query_to_group[key] != group_id:
+            raise ValueError(f"Ambiguous LLM-call query mapping for {system}: {prediction['query']}")
+        query_to_group[key] = group_id
+    counts = Counter()
+    retries = defaultdict(Counter)
+    total = 0
+    with (run_dir / "llm_calls.jsonl").open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            system = row.get("system")
+            if system not in systems or row.get("base_seed") != base_seed:
+                raise ValueError(f"Foreign LLM-call identity at {run_dir.name}:{line_number}")
+            identity = row.get("call_identity", {})
+            query = identity.get("query")
+            key = (system, query)
+            if key not in query_to_group:
+                raise ValueError(f"Unmapped LLM-call query at {run_dir.name}:{line_number}")
+            retry = identity.get("retry", 0)
+            if isinstance(retry, bool) or not isinstance(retry, int) or retry < 0:
+                raise ValueError(f"Invalid LLM retry at {run_dir.name}:{line_number}")
+            group_key = (system, query_to_group[key])
+            counts[group_key] += 1
+            retries[group_key][str(retry)] += 1
+            total += 1
+    if total != expected_total:
+        raise ValueError(
+            f"LLM provenance count mismatch for {run_dir.name}: {total} != {expected_total}"
+        )
+    return counts, dict(retries), total
+
+
+def _operational_counter(trace: dict, name: str, aliases: tuple[str, ...] = ()) -> int:
+    value = trace.get(name, 0)
+    if value == 0:
+        for alias in aliases:
+            value = trace.get(alias, 0)
+            if value != 0:
+                break
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"Invalid operational counter {name}")
+    return value
 
 
 def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
@@ -149,6 +215,15 @@ def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
     traces = _index_rows(read_jsonl(run_dir / "traces.jsonl"), run_dir)
     saved_per_query = _index_rows(read_jsonl(run_dir / "per_query_metrics.jsonl"), run_dir)
     systems = list(metrics_document["systems"])
+    scheduler = metrics_document.get("performance", {}).get("llm_scheduler") or {}
+    expected_llm_calls = scheduler.get("started_calls", 0)
+    llm_call_counts, llm_retry_counts, total_llm_calls = _load_llm_call_counts(
+        run_dir,
+        predictions,
+        systems,
+        metrics_document["evaluation"]["base_seed"],
+        expected_llm_calls,
+    )
     for system in systems:
         expected = {(system, group_id) for group_id in current_ids}
         for rows in (predictions, traces, saved_per_query):
@@ -158,6 +233,8 @@ def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
     system_summaries = {}
     for system in systems:
         summary_rows = []
+        call_values = {field: [] for field in CALL_FIELDS}
+        retry_totals = Counter()
         for item in groups:
             group = item["group"]
             representative_id = item["representative_current_group_id"]
@@ -195,6 +272,25 @@ def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
                     or value < 0
                 ):
                     raise ValueError(f"Invalid latency for {system}/{representative_id}/{field}")
+            retriever_trace = trace.get("retriever_trace") or {}
+            llm_calls = llm_call_counts.get((system, representative_id), 0)
+            recorded_llm_calls = retriever_trace.get("llm_calls")
+            if recorded_llm_calls is not None and recorded_llm_calls != llm_calls:
+                raise ValueError(f"Trace/provenance LLM count mismatch for {system}/{representative_id}")
+            calls = {
+                "llm_calls": llm_calls,
+                "bm25_search_calls": _operational_counter(
+                    retriever_trace, "bm25_search_calls", ("bm25_calls",)
+                ),
+                "dense_search_calls": _operational_counter(retriever_trace, "dense_search_calls"),
+                "internal_reranker_calls": _operational_counter(
+                    retriever_trace, "internal_reranker_calls"
+                ),
+            }
+            retry_counts = dict(sorted(llm_retry_counts.get((system, representative_id), {}).items()))
+            retry_totals.update(retry_counts)
+            for field in CALL_FIELDS:
+                call_values[field].append(calls[field])
             output_rows.append(
                 {
                     "base_seed": metrics_document["evaluation"]["base_seed"],
@@ -206,6 +302,8 @@ def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
                     "source_current_group_id": representative_id,
                     "metrics": scores,
                     "latency_ms": dict(latency),
+                    "calls": calls,
+                    "llm_retry_counts": retry_counts,
                     "technical_failure": failure,
                 }
             )
@@ -214,7 +312,17 @@ def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
         system_summaries[system] = {
             "metrics": {name: summary[name] for name in METRIC_NAMES},
             "technical_failures": summary["technical_failures"],
+            "technical_failure_rate": summary["technical_failure_rate"],
             "latency_ms": summary["latency_ms"],
+            "calls": {
+                field: {
+                    **_distribution(call_values[field]),
+                    "sum": math.fsum(call_values[field]),
+                }
+                for field in CALL_FIELDS
+            },
+            "llm_retry_counts": dict(sorted(retry_totals.items())),
+            "output_sizes": summary["output_sizes"],
             "query_groups": summary["query_groups"],
         }
     output_rows.sort(key=lambda row: (row["system"], row["group_id"]))
@@ -226,6 +334,7 @@ def score_deduplicated_run(run_dir: Path, groups: list[dict]) -> dict:
         "query_groups": len(groups),
         "artifact_sha256": artifact_hashes,
         "performance": metrics_document.get("performance"),
+        "source_llm_calls": total_llm_calls,
         "per_query": output_rows,
         "system_summaries": system_summaries,
     }
@@ -282,6 +391,11 @@ def build_deduplicated_report(
                 "run_dir": next(path for path in stochastic_dirs if path.name == run["run_id"]).as_posix(),
                 **summary,
             }
+        retry_keys = sorted({
+            retry
+            for seed_row in seed_rows.values()
+            for retry in seed_row["llm_retry_counts"]
+        })
         systems[name] = {
             "mode": "stochastic_macro_across_seeds_0_1_2",
             "seeds": seed_rows,
@@ -304,6 +418,42 @@ def build_deduplicated_report(
                     }
                     for field in LATENCY_FIELDS
                 },
+                "technical_failures": seed_distribution(
+                    [seed_rows[str(seed)]["technical_failures"] for seed in (0, 1, 2)]
+                ),
+                "technical_failure_rate": seed_distribution(
+                    [seed_rows[str(seed)]["technical_failure_rate"] for seed in (0, 1, 2)]
+                ),
+                "calls": {
+                    field: {
+                        statistic: seed_distribution(
+                            [
+                                seed_rows[str(seed)]["calls"][field][statistic]
+                                for seed in (0, 1, 2)
+                            ]
+                        )
+                        for statistic in ("mean", "p50", "p95", "max", "sum")
+                    }
+                    for field in CALL_FIELDS
+                },
+                "llm_retry_counts": {
+                    retry: seed_distribution(
+                        [seed_rows[str(seed)]["llm_retry_counts"].get(retry, 0) for seed in (0, 1, 2)]
+                    )
+                    for retry in retry_keys
+                },
+                "output_sizes": {
+                    field: {
+                        statistic: seed_distribution(
+                            [
+                                seed_rows[str(seed)]["output_sizes"][field][statistic]
+                                for seed in (0, 1, 2)
+                            ]
+                        )
+                        for statistic in ("mean", "p50", "p95", "max")
+                    }
+                    for field in ("candidate", "accepted_candidate", "final")
+                },
             },
         }
     per_query = [
@@ -324,10 +474,11 @@ def build_deduplicated_report(
             "query_groups": run["source_query_groups"],
             "artifact_sha256": run["artifact_sha256"],
             "performance": run["performance"],
+            "source_llm_calls": run["source_llm_calls"],
         }
     return {
-        "schema_version": 1,
-        "analysis_type": "direct offline deduplicated scoring and latency aggregation of original 548-group runs",
+        "schema_version": 2,
+        "analysis_type": "direct offline deduplicated scoring, latency and operational-call aggregation of original 548-group runs",
         "new_llm_calls": 0,
         "new_retrieval_runs": 0,
         "new_reranker_calls": 0,
@@ -338,6 +489,7 @@ def build_deduplicated_report(
         "aggregation": {
             "quality": "unique-query macro within each run, then unweighted mean/sample SD/min/max across seeds",
             "latency": "mean/p50/nearest-rank-p95/max within each run, then unweighted mean/sample SD/min/max across seeds",
+            "operational_calls": "raw llm_calls.jsonl grouped by system/query; recorded trace search/reranker counters; mean/p50/p95/max/sum and retry totals",
             "seeds_are_not_independent_query_samples": True,
         },
         "groups": [

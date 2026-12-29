@@ -4,10 +4,12 @@ import pytest
 
 from retrieval_eval.dataset import load_benchmark
 from retrieval_eval.deduplicated_scoring import (
+    _load_llm_call_counts,
     deduplicate_query,
     score_deduplicated_run,
     write_deduplicated_report,
 )
+from retrieval_eval.io import write_jsonl
 from retrieval_eval.runner import run_evaluation
 from retrieval_eval.types import DocumentScore, QueryGroup
 
@@ -68,6 +70,43 @@ def test_direct_scoring_uses_raw_representative_metrics_and_latency(
     assert row["source_current_group_id"] == first.group_id
     assert row["metrics"]["Final_Recall@60"] == 1.0
     assert row["latency_ms"]["total"] > 0
+    assert row["calls"]["llm_calls"] == 0
+
+
+def test_llm_provenance_is_counted_by_query_and_retry(tmp_path: Path) -> None:
+    run_dir = tmp_path / "source"
+    run_dir.mkdir()
+    predictions = {
+        ("ADORE", "g1"): {"query": "q1"},
+        ("ADORE", "g2"): {"query": "q2"},
+    }
+    rows = [
+        {
+            "system": "ADORE",
+            "base_seed": 0,
+            "call_identity": {"query": "q1", "retry": 0},
+        },
+        {
+            "system": "ADORE",
+            "base_seed": 0,
+            "call_identity": {"query": "q1", "retry": 1},
+        },
+        {
+            "system": "ADORE",
+            "base_seed": 0,
+            "call_identity": {"query": "q2", "retry": 0},
+        },
+    ]
+    write_jsonl(run_dir / "llm_calls.jsonl", rows)
+    counts, retries, total = _load_llm_call_counts(
+        run_dir, predictions, ["ADORE"], 0, expected_total=3
+    )
+    assert total == 3
+    assert counts["ADORE", "g1"] == 2
+    assert counts["ADORE", "g2"] == 1
+    assert retries["ADORE", "g1"] == {"0": 1, "1": 1}
+    with pytest.raises(ValueError, match="count mismatch"):
+        _load_llm_call_counts(run_dir, predictions, ["ADORE"], 0, expected_total=4)
 
 
 def test_single_file_report_never_creates_parent_or_overwrites(tmp_path: Path) -> None:

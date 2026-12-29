@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "captured_before_derived_analysis": true,
-  "git_commit": "5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509",
+  "git_commit": "94508cf0908a23e1d894259eb71fc848e7f1994a",
   "primary_protocol": "544 answerable deduplicated punctuation-stripped query groups; stochastic base seeds 0/1/2",
   "analysis_type": "offline rescoring and diagnostics of saved artifacts; not a new independent experiment",
   "new_llm_calls": 0,
@@ -47,8 +47,8 @@
     },
     {
       "path": "src/retrieval_eval/article_supplement_report.py",
-      "sha256": "63f3450048527303e79c3c0413758789987aa70e62b24b8fa6bb133b6031921b",
-      "size_bytes": 61633
+      "sha256": "aa9da8bb8a58360db3f63e286a6d84c536424541a4684e153a369da00c3f95ae",
+      "size_bytes": 64263
     },
     {
       "path": "src/retrieval_eval/dataset.py",
@@ -57,8 +57,8 @@
     },
     {
       "path": "src/retrieval_eval/deduplicated_scoring.py",
-      "sha256": "c274616d5cfad98de28ac499e15edf430511f588306776023fb7ac6651934037",
-      "size_bytes": 16876
+      "sha256": "e3a5e2f24f1831d8e10e10e908f26970781b881aca2a4b5410c11db9ecea9efe",
+      "size_bytes": 23573
     },
     {
       "path": "src/retrieval_eval/metrics.py",

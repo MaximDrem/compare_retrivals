@@ -2,7 +2,7 @@
 
 ## Analysis identity and scope
 
-- Supplement analysis git commit: `5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509`.
+- Supplement analysis git commit: `94508cf0908a23e1d894259eb71fc848e7f1994a`.
 - Primary scoring: 544 deduplicated punctuation-stripped answerable groups; seeds 0/1/2; no run limit; unique-query macro metrics.
 - This supplement is derived offline analysis, not a new independent experiment. No LLM, full retrieval, ADORE, embedding or reranker calls were executed.
 - Historical full runs may have different git revisions and dirty states. Their run-specific source hashes are in `reproducibility_manifest.json` and sanitized manifests; the supplement commit is not misrepresented as the original execution commit.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "git_commit_at_supplement_analysis": "5a7299dadc67ef0e8bc2fa5c1e64f031aeb0a509",
+  "git_commit_at_supplement_analysis": "94508cf0908a23e1d894259eb71fc848e7f1994a",
   "historical_python": "3.12.13",
   "historical_full_run_git": {
     "raw__full_primary_np3_mtp2_deterministic": {
@@ -642,7 +642,7 @@
   },
   "derived_vs_original": {
     "original_full_runs": "548 punctuation-sensitive groups; raw model calls, predictions, traces and rankings were produced there and remain unchanged",
-    "deduplicated544_metrics_latency": "one derived JSON report computed directly from original-run predictions and traces; no scoring run directories are created",
+    "deduplicated544_metrics_latency": "one derived JSON report computed directly from original-run predictions, traces and llm_calls.jsonl; no scoring run directories are created",
     "article_ready_supplement": "offline diagnostics over original-run rankings and the single deduplicated report; no new independent experiment"
   }
 }

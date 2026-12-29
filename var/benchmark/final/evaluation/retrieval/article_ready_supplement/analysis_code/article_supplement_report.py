@@ -234,7 +234,7 @@ def _provenance(root: Path, output: Path, source_manifest: dict) -> dict:
         },
         "derived_vs_original": {
             "original_full_runs": "548 punctuation-sensitive groups; raw model calls, predictions, traces and rankings were produced there and remain unchanged",
-            "deduplicated544_metrics_latency": "one derived JSON report computed directly from original-run predictions and traces; no scoring run directories are created",
+            "deduplicated544_metrics_latency": "one derived JSON report computed directly from original-run predictions, traces and llm_calls.jsonl; no scoring run directories are created",
             "article_ready_supplement": "offline diagnostics over original-run rankings and the single deduplicated report; no new independent experiment",
         },
     }
@@ -521,6 +521,39 @@ Values are computed directly from the original 548-group run traces after select
 """
 
 
+def _operational_article(report: dict) -> str:
+    lines = [
+        "| System | LLM calls/query | BM25 calls/query | Dense calls/query | Internal reranker calls/query |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for name in PRIMARY_FULL_SYSTEM_NAMES:
+        row = report["systems"][name]
+        calls = row["calls"] if row["mode"] == "single_deterministic_run" else row["aggregate"]["calls"]
+        values = {}
+        for field in ("llm_calls", "bm25_search_calls", "dense_search_calls", "internal_reranker_calls"):
+            values[field] = calls[field]["mean"] if row["mode"] == "single_deterministic_run" else calls[field]["mean"]["mean"]
+        lines.append(
+            f"| {'ADORE-retry2' if name == 'ADORE' else name} "
+            f"| {values['llm_calls']:.4f} | {values['bm25_search_calls']:.4f} "
+            f"| {values['dense_search_calls']:.4f} | {values['internal_reranker_calls']:.4f} |"
+        )
+    table = "\n".join(lines)
+    adore = report["systems"]["ADORE"]
+    seed_totals = "/".join(str(int(adore["seeds"][seed]["calls"]["llm_calls"]["sum"])) for seed in ("0", "1", "2"))
+    retry = adore["aggregate"]["llm_retry_counts"]
+    retry_text = ", ".join(
+        f"retry {key}: {value['mean']:.4f}" for key, value in retry.items()
+    )
+    return f"""### Operational calls on 544 groups
+
+{table}
+
+LLM counts are recomputed from each original run's `llm_calls.jsonl`, grouped by `system` and `call_identity.query`, then joined to the selected representative groups. Full source totals are checked against scheduler counters before deduplication; no count is extrapolated from 548 groups. ADORE-retry2 totals on 544 groups are {seed_totals} for seeds 0/1/2, with a mean of {adore['aggregate']['calls']['llm_calls']['mean']['mean']:.4f} calls/query and mean total {adore['aggregate']['calls']['llm_calls']['sum']['mean']:.2f} calls per seed. Mean retry totals per seed are {retry_text}.
+
+Other columns are saved retriever-trace counters; ADORE `bm25_calls` is mapped to `bm25_search_calls`. Missing counters remain zero under the original efficiency schema and are not reconstructed. Per-seed and aggregate retry counts, technical failure rates, and candidate/accepted/final output-size distributions are retained in `deduplicated544_metrics_latency.json`. Primary accepted runs have zero technical failures; strict-ADORE failures remain confined to sensitivity analysis.
+"""
+
+
 def _statistics_article(stats: dict, paired: dict) -> str:
     labels = {
         "dense_integration_query2doc": "Query2doc-Dense − Query2doc",
@@ -557,7 +590,7 @@ The 36-pair supplementary file contains 58,752 raw same-seed/group differences a
 """
 
 
-def _article_supplement(flow: dict, audit: dict, mechanism_text: str, reranker_text: str, latency_text: str, statistics_text: str, repro: dict) -> str:
+def _article_supplement(flow: dict, audit: dict, mechanism_text: str, reranker_text: str, latency_text: str, operational_text: str, statistics_text: str, repro: dict) -> str:
     counts = flow["counts"]
     return f"""# Article-ready supplementary analysis
 
@@ -583,13 +616,15 @@ The final 1,047 qrels comprise 944 relevance-2 and 103 relevance-1 pairs, each w
 
 {latency_text}
 
+{operational_text}
+
 {statistics_text}
 
 ## Reproducibility and limitations
 
 `REPRODUCIBILITY.md` records the analysis git commit (`{repro['git_commit_at_supplement_analysis']}`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
 
-The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
+The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces, `llm_calls.jsonl` provenance and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
 
 There is **no independent external held-out test**. The benchmark is Russian and domain-specific; model/prompt development and smoke runs used the same domain. Query-group independence is approximate because semantically related groups may remain. The current audit is limited to exact normalized-text duplication; no semantic duplicate claim is made. Unjudged chunks are scored as non-positive, so incomplete pooling can bias recall downward. Точное число и квалификация экспертов, дата сбора вопросов, детальные правила аннотации и разрешения споров, полный исторический pooling и официальные URL по каждому документу остаются открытыми для полного методологического описания.
 """
@@ -768,10 +803,12 @@ def write_publication_files(root: Path, output: Path, source_manifest: dict) -> 
     (output / "AUTHOR_INPUT_REQUIRED.md").write_text(_author_input(), encoding="utf-8")
     mechanism_text = _mechanism_article(mechanism, sensitivity)
     reranker_text = _reranker_article(reranker)
-    latency_text = _latency_article(_read_json(output / DEDUPLICATED_REPORT_NAME))
+    deduplicated_report = _read_json(output / DEDUPLICATED_REPORT_NAME)
+    latency_text = _latency_article(deduplicated_report)
+    operational_text = _operational_article(deduplicated_report)
     statistics_text = _statistics_article(stats, paired)
     (output / "article_supplement.md").write_text(
-        _article_supplement(flow, audit, mechanism_text, reranker_text, latency_text, statistics_text, repro),
+        _article_supplement(flow, audit, mechanism_text, reranker_text, latency_text, operational_text, statistics_text, repro),
         encoding="utf-8",
     )
     (output / "REPRODUCIBILITY.md").write_text(_reproducibility(repro), encoding="utf-8")
