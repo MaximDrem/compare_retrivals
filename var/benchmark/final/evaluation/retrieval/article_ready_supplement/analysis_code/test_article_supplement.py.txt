@@ -3,10 +3,13 @@ import pytest
 from retrieval_eval.article_supplement import (
     PRIMARY_RRF_K,
     RRF_GRID,
+    RRF_POOL_CONTROLS,
     RerankerInvariantError,
     _date_from_name,
     _source_format,
+    round_robin_mugi_first,
     score_pre_post,
+    top30_plus_top30,
 )
 from retrieval_eval.systems import reciprocal_rank_fusion
 
@@ -28,6 +31,27 @@ def test_rrf_grid_keeps_primary_configuration_and_canonical_ties() -> None:
     assert PRIMARY_RRF_K == 60
     assert reciprocal_rank_fusion([["b", "a"], ["a", "b"]], k=60, limit=60) == ["a", "b"]
     assert reciprocal_rank_fusion([["a", "b"], ["c", "d"]], k=0, limit=3) == ["a", "c", "b"]
+
+
+def test_pool_controls_are_deterministic_unique_and_capped() -> None:
+    assert RRF_POOL_CONTROLS == ("top30_plus_top30", "round_robin_mugi_first")
+    assert top30_plus_top30(["a", "b"], ["b", "c", "a"]) == ["a", "b", "c"]
+    assert round_robin_mugi_first(["a", "b", "c"], ["b", "d", "e"], limit=5) == [
+        "a", "b", "d", "c", "e",
+    ]
+    mugi = [f"m{index}" for index in range(60)]
+    dense = [f"d{index}" for index in range(60)]
+    assert len(top30_plus_top30(mugi, dense)) == 60
+    assert len(round_robin_mugi_first(mugi, dense)) == 60
+    assert len(set(round_robin_mugi_first(mugi, dense))) == 60
+
+
+def test_top30_control_does_not_fill_beyond_branch_depth() -> None:
+    result = top30_plus_top30(
+        [f"m{index}" for index in range(40)],
+        [f"m{index}" for index in range(40)],
+    )
+    assert len(result) == 30
 
 
 def test_source_format_uses_only_actual_extensions() -> None:

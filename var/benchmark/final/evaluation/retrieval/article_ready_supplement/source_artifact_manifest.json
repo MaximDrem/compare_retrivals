@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "git_commit": "94508cf0908a23e1d894259eb71fc848e7f1994a",
+  "git_commit": "1cbd1069a485a6d2a3087c970fe0910cdcb88914",
   "primary_analysis": "var/benchmark/final/evaluation/retrieval/article_ready_supplement/deduplicated544_metrics_latency.json",
   "primary_analysis_sha256": "1d2554a37f7081739f3e4077e9428f4f37c8afd61d6e4b66c6854bc721b325c6",
   "protocol_manifest": {

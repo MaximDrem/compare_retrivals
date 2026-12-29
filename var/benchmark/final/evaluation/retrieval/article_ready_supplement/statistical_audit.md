@@ -6,7 +6,7 @@ The independent audit reconstructed every within-seed effect, averaged effects o
 
 The independent analysis unit is the query group. Seeds are repeated stochastic conditions, not additional independent query rows. B1W deterministic values are paired by group within each seed without adding independent observations.
 
-Confirmatory scope is restricted to the seven predefined comparisons, with `Final_Recall@60` primary. RRF sensitivity, smoke/full, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary 36-pair raw differences are exploratory. The supplementary aggregate has 58,752 unique rows and no supplementary p-values or CIs; it is not used to search for additional significant claims.
+Confirmatory scope is restricted to the seven predefined comparisons, with `Final_Recall@60` primary. RRF sensitivity, RRF pool controls, smoke/full, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary 36-pair raw differences are exploratory. The supplementary aggregate has 58,752 unique rows and no supplementary p-values or CIs; it is not used to search for additional significant claims.
 
 The synthetic reference test named in `statistical_audit.json` demonstrates that the implemented seed-averaging produces different inference from an incorrect seed-query pseudoreplication analysis on known data. Full numerical tolerances and source hashes are in `statistical_audit.json`.
 

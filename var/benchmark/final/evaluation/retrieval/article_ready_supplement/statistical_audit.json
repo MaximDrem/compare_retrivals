@@ -41,6 +41,7 @@
   },
   "exploratory": [
     "RRF k sensitivity grid",
+    "RRF top30+top30 and round-robin pool controls",
     "smoke/full contrasts",
     "pre/post-reranker analysis",
     "strict ADORE seed0 sensitivity outside the primary seven-comparison Holm family",
@@ -73,22 +74,22 @@
   "synthetic_reference_test": "tests/test_paired_statistics.py::test_seed_averaging_differs_from_seed_query_pseudoreplication",
   "source_artifacts": {
     "paired_statistics.json": {
-      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_final_tmp/paired_statistics.json",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_technical_tmp/paired_statistics.json",
       "sha256": "7d537961c1f3593ec68d8b01bc252113cf8e6c1caf94976723ae4884d1793b6d",
       "size_bytes": 26257
     },
     "statistics_input.jsonl": {
-      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_final_tmp/statistics_input.jsonl",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_technical_tmp/statistics_input.jsonl",
       "sha256": "12919d187ebe1c8241c1d6900b1c2c84e227c25e91d384bab62febf4333cc5fe",
       "size_bytes": 5253383
     },
     "paired_per_seed.jsonl": {
-      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_final_tmp/paired_per_seed.jsonl",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_technical_tmp/paired_per_seed.jsonl",
       "sha256": "43d2f008abbbf085ce5eadada7b0b1a7532bc6c4de75952dabd55a22b5e3203a",
       "size_bytes": 15332262
     },
     "query_effects.jsonl": {
-      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_final_tmp/query_effects.jsonl",
+      "path": "var/benchmark/final/evaluation/retrieval/article_ready_supplement_technical_tmp/query_effects.jsonl",
       "sha256": "2f79acee290889a03674d202f38d87e889643ec7216436011d0b26f9313030aa",
       "size_bytes": 5364952
     }

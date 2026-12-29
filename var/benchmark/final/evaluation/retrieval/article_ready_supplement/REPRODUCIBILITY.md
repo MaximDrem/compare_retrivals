@@ -2,7 +2,7 @@
 
 ## Analysis identity and scope
 
-- Supplement analysis git commit: `94508cf0908a23e1d894259eb71fc848e7f1994a`.
+- Supplement analysis git commit: `1cbd1069a485a6d2a3087c970fe0910cdcb88914`.
 - Primary scoring: 544 deduplicated punctuation-stripped answerable groups; seeds 0/1/2; no run limit; unique-query macro metrics.
 - This supplement is derived offline analysis, not a new independent experiment. No LLM, full retrieval, ADORE, embedding or reranker calls were executed.
 - Historical full runs may have different git revisions and dirty states. Their run-specific source hashes are in `reproducibility_manifest.json` and sanitized manifests; the supplement commit is not misrepresented as the original execution commit.
@@ -56,7 +56,9 @@ Individual ADORE prompt hashes, source-code hashes, component runtime records an
 - MuGI-Hybrid/B1W RRF: `k=60` primary, one-based `1/(k+rank)` contributions, canonical-ID ties, limit=60. Sensitivity grid 0/10/20/40/60/80/100 is exploratory only.
 - ADORE: max rounds=5, pseudo-references=5, alpha=5, retrieval depth=1000, judge depth=10, evidence scope=previous_round, num_threads=3. Retry2 applies at most two additional attempts only for `finish_reason=length`; model/prompts/sampler/token limits are unchanged. Full stopping and generation parameters are in the JSON manifest.
 
-Jina dense encoding uses `task=retrieval`, query prompt `query`, index document prompt `document`, normalized embeddings and FAISS inner product. MuGI-Dense contextual inputs are separately encoded original-query/reference pairs; arithmetic context pooling and calibration follow the saved manifest. The common reranker receives the original group query and document texts in candidate input order, uses `top_n=len(documents)`, max context 32,768 and resolves equal scores by original input index.
+Jina dense encoding uses `task=retrieval`, query prompt `query`, index document prompt `document`, normalized embeddings and FAISS inner product. MuGI-Dense contextual inputs are separately encoded original-query/reference pairs; arithmetic context pooling and calibration follow the saved manifest. The common reranker receives the original group query and document texts in candidate input order, uses `top_n=len(documents)`, max context 32,768 and resolves equal scores by original input index. The pinned reranker internally caps the query at 1,024 tokens and each document at 8,192, forms one or more listwise blocks by token capacity (125-document heuristic never reached by a 60-ID list), combines block query embeddings by raw-score-derived weights and computes final cosine scores for all candidates. Stored chunk text and candidate identity sets are unchanged; the cap is not a candidate-count cutoff.
+
+Pinned-tokenizer audit: 0/5359 chunks over the 8,192-token cap; 0/544 representative queries over the 1,024-token cap. Observed maxima: 3060 and 85 tokens. Common-reranker input truncation detected: false. See `reranker_input_token_audit.json`.
 
 ## Seed schedules
 

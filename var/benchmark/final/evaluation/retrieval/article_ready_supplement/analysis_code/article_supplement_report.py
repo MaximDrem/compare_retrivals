@@ -163,9 +163,11 @@ def _provenance(root: Path, output: Path, source_manifest: dict) -> dict:
         for key, value in retrieval["adore"]["generation"].items()
         if key != "call_seeds"
     }
+    token_audit = _read_json(output / "reranker_input_token_audit.json")
     result = {
         "schema_version": 1,
         "git_commit_at_supplement_analysis": source_manifest["git_commit"],
+        "reranker_input_token_audit": token_audit,
         "historical_python": deterministic.get("python"),
         "historical_full_run_git": {
             run_id: {
@@ -402,6 +404,15 @@ def _author_input() -> str:
 """
 
 
+def _technical_definitions_article() -> str:
+    return """### Retrieval-system definitions
+
+**B1W** is the deterministic hybrid of the original-query BM25 and Dense-Jina rankings, each returning up to 60 IDs. For an ID at one-based rank `r_b` in BM25 and `r_d` in Dense, its RRF score is `1/(60+r_b)` when present in that branch plus `1/(60+r_d)` when present in the other. Missing IDs contribute nothing. Scores are sorted descending with canonical chunk-ID tie-breaking and truncated to 60 IDs, after which the same common reranker is applied. B1W makes no LLM calls and is evaluated once, not replicated as three independent seed runs.
+
+**KEQE** is the knowledge-generation stage of **CSQE**, not a separately registered retrieval system. For each original query, the LLM first produces two coherent answer-like knowledge fragments without retrieved documents or qrels. Independently, the corpus-extraction stage receives the initial BM25 top-10 documents, each truncated to 128 Russian-spaCy tokens and at most 1,280 characters, and extracts verbatim key sentences from documents judged relevant by the LLM. The KEQE calls use the base seed and the corpus-extraction calls use base seed + 1. The final BM25 query contains the original query twice, the KEQE generations and the extracted sentences; it is lowercased before the final search. CSQE-Dense reuses those same accepted generations and expansions rather than generating new ones.
+"""
+
+
 def _mechanism_article(mechanism: dict, sensitivity: dict) -> str:
     lines = [
         "| Seed | MuGI R@60 | MuGI-Dense R@60 | Hybrid R@60 | Pre-fusion union R (diagnostic) |",
@@ -453,7 +464,37 @@ This grid is exploratory. It was not used to select a configuration, and no sign
 """
 
 
-def _reranker_article(reranker: dict) -> str:
+def _rrf_controls_article(controls: dict) -> str:
+    labels = {
+        "top30_plus_top30": "Top30 MuGI + Top30 Dense",
+        "round_robin_mugi_first": "Round-robin, MuGI first",
+    }
+    lines = [
+        "| Control | Mean candidate size | Control R@60 | Hybrid R@60 | Hybrid−control, p.p. | W/T/L over 544 seed-averaged groups |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for control in ("top30_plus_top30", "round_robin_mugi_first"):
+        row = controls["controls"][control]["across_seeds"]
+        effect = row["hybrid_minus_control"]["Final_Recall@60"]
+        lines.append(
+            f"| {labels[control]} | {row['candidate_size']['mean']:.2f} "
+            f"| {_fmt(row['control_metrics']['Final_Recall@60']['mean'])} "
+            f"| {_fmt(row['hybrid_metrics']['Final_Recall@60']['mean'])} "
+            f"| {_pp(effect['mean_delta_seed_averaged_groups'])} "
+            f"| {effect['query_wins']}/{effect['query_ties']}/{effect['query_losses']} |"
+        )
+    table = "\n".join(lines)
+    return f"""### RRF candidate-pool controls
+
+Both controls use the same saved same-seed MuGI and MuGI-Dense candidate rankings and a maximum of 60 unique IDs. `Top30+Top30` takes the first 30 IDs per branch, MuGI first for deterministic ordering, and does not fill the tail beyond depth 30. Round-robin alternates MuGI then Dense by rank, skips duplicates and stops at 60. No control was selected by metrics and no common reranker was executed.
+
+{table}
+
+Hybrid retains its primary `k=60` configuration. The comparison distinguishes RRF's score-based 60-ID selection from simply taking the union of two branch heads or alternating branches. W/T/L is computed from effects averaged over seeds within each query group. These are post-hoc exploratory diagnostics without new p-values or confirmatory multiplicity claims. They support a mechanism interpretation of the observed Hybrid gain, but do not exclude every possible pool-size effect or turn the controls into new registered systems. Per-seed metrics, all four quality metrics, candidate-set overlap and per-query effects are in `rrf_pool_controls.json` and `rrf_pool_controls_per_query.jsonl`.
+"""
+
+
+def _reranker_article(reranker: dict, token_audit: dict) -> str:
     lines = [
         "| System | R60 pre | R60 post | R10 pre | R10 post | nDCG10 pre | nDCG10 post | Hit10 pre | Hit10 post | Hit gain/loss groups | Any-relevant enter/leave groups |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -469,6 +510,20 @@ def _reranker_article(reranker: dict) -> str:
             f"| {display} | " + " | ".join(_fmt(value) for value in ordered) + f" | {gain:.2f}/{loss:.2f} | {enter:.2f}/{leave:.2f} |"
         )
     table = "\n".join(lines)
+    if token_audit["input_truncation_detected"]:
+        audit_text = (
+            f"The pinned-tokenizer audit detected {token_audit['documents_over_cap']} documents and "
+            f"{token_audit['queries_over_cap']} queries above the caps. Exact IDs and excess-token counts "
+            "are in `reranker_input_token_audit.json`; the corresponding internal truncation must be disclosed."
+        )
+    else:
+        audit_text = (
+            f"An offline audit with the exact pinned tokenizer measured every one of {token_audit['documents']} "
+            f"chunks and all {token_audit['queries']} representative queries. Maximum lengths were "
+            f"{token_audit['document_max_tokens']} tokens per chunk and {token_audit['query_max_tokens']} "
+            f"tokens per query, respectively below the 8,192/1,024 caps. **No query or chunk was truncated by the common reranker "
+            "and no reranker input text was lost in the evaluated data.** Full values are in `reranker_input_token_audit.json`."
+        )
     return f"""### Common-reranker before/after analysis
 
 Pre metrics are computed from saved `candidate_chunk_ids`; post metrics are recomputed from saved `final_chunks` and checked against the saved per-query and full-report values. Stochastic cells and transition counts are means over seeds 0/1/2; deterministic systems are evaluated once. `Hit gain/loss` counts groups with a 0→1 or 1→0 Hit@10 transition. `Any-relevant enter/leave` counts groups where at least one relevant ID crosses the top-10 boundary; both can occur in one group.
@@ -478,6 +533,14 @@ Pre metrics are computed from saved `candidate_chunk_ids`; post metrics are reco
 For every system/group/seed, the final ranking is a permutation of the unchanged candidate set and pre/post Recall@60 are identical. Therefore the reranker changes early ordering, not the candidate coverage measured at 60. These pre/post contrasts are exploratory and are not new reranker executions or independent experiments.
 
 Code inspection confirms that the runner passes `group.query` (the original representative question), not an expanded retrieval query, to the common reranker. Documents are constructed in candidate input order; `top_n=len(documents)`; the reranker context setting is 32,768 tokens; scores are sorted by descending score then original input index; all returned candidate indices must form a complete valid permutation. The candidate set is unchanged and final output is the shared 60-ID cutoff.
+
+#### How the 60 candidates fit into 32,768 tokens
+
+The wrapper sets the pinned model tokenizer's `model_max_length` to 32,768 before inference. In the pinned Jina implementation, the query is internally truncated to at most 1,024 tokens and each candidate text to at most 8,192 tokens; this model-side truncation does not alter the stored chunks. The 60 candidates are then processed in input order using a block-size heuristic of 125 documents, so the count heuristic alone never splits a 60-ID list. A block is flushed earlier when the remaining token capacity after adding the current document is at most 8,192. Consequently, a query uses one block when its list fits and multiple listwise blocks when it does not; the candidate set is not shortened to force one block.
+
+Each block performs a forward pass and yields document embeddings plus a query embedding. If multiple blocks are required, their query embeddings are combined by a weighted average, with each block weighted by `max((1+s)/2)` over that block's raw scores. Final scores are cosine similarities between the combined query embedding and every document embedding. The runner still requires all 60 original input indices and resolves equal final scores by original candidate index. Thus 32,768 is a model-tokenizer cap that controls listwise blocking, not permission to drop candidates or an assertion that every 60-chunk list was processed in a single forward pass.
+
+{audit_text}
 """
 
 
@@ -576,9 +639,23 @@ def _statistics_article(stats: dict, paired: dict) -> str:
         )
     table = "\n".join(lines)
     errors = stats["independent_recalculation"]["maximum_absolute_errors"]
-    return f"""### Independent statistical audit
+    return f"""### nDCG@10 formula and relevance levels
+
+For a ranking of length `L`, let `g_r` be the qrel grade of the chunk at one-based rank `r`, with `g_r=0` for a chunk absent from positive qrels. The implementation computes:
+
+```text
+DCG@10  = sum over r=1..min(10,L) of (2**g_r - 1) / log2(r+1)
+IDCG@10 = DCG@10 of all positive qrel grades sorted descending and truncated to 10
+nDCG@10 = DCG@10 / IDCG@10
+```
+
+Both stored relevance levels are positive: relevance 1 contributes gain `2**1-1 = 1`, while relevance 2 contributes gain `2**2-1 = 3`; grades are not converted to a linear 0/1 binary scale. Unjudged chunks contribute zero. IDCG is computed from all positive qrels of the group, not merely from retrieved chunks. All 544 scored groups have positive qrels, so the ideal denominator is nonzero. These are per-group scores macro-averaged within each run before any seed aggregation; the numerical grade definitions are independent of the unresolved natural-language annotation rubric.
+
+### Independent statistical audit
 
 Effects are first formed within each seed and query group, then averaged across seeds within each group. Only the 544 query groups are resampled or sign-flipped; three stochastic seeds do not create 1,632 independent rows. The saved primary analysis uses 10,000 paired query-group bootstrap resamples for a percentile 95% CI and 10,000 two-sided sign-flip permutations with the plus-one Monte Carlo correction. Raw permutation p-values and Holm-adjusted p-values are retained. Holm is applied to seven predefined comparisons separately for each metric.
+
+The confirmatory Holm family consists **exactly of the seven A−B rows in the table below**: Query2doc-Dense−Query2doc, MuGI-Dense−MuGI, CSQE-Dense−CSQE, MuGI-Hybrid−MuGI-Dense, MuGI-Hybrid−B1W, MuGI-Dense−B1W and ADORE-retry2−B1W. For each metric independently (`Final_Recall@60`, `Recall@10`, `nDCG@10`, `Hit@10`), raw permutation p-values are sorted as `p_(1) ≤ ... ≤ p_(7)` and adjusted using the step-down sequence `adjusted p_(i) = min(1, max over j≤i of (7-j+1) * p_(j))`. The 28 metric-comparison cells are therefore not pooled into one Holm family. RRF sensitivity/pool controls, smoke/full, pre/post-reranker analysis, operational counts, strict one-seed ADORE sensitivity and the supplementary 36-pair aggregate are outside these confirmatory families.
 
 {table}
 
@@ -586,11 +663,11 @@ Independent code recomputation matched saved effects, bootstrap intervals, raw p
 
 The original exploratory `smoke_full_comparison.json` retains its 548-group execution scope. The separate `deduplicated544_metrics_latency.json` report provides the final 544-group values directly from the original runs; the two scopes are not mixed or treated as separate retrieval experiments.
 
-The 36-pair supplementary file contains 58,752 raw same-seed/group differences among the nine stochastic systems, with no supplementary CI or p-value family. It is not used for confirmatory claims. RRF sensitivity, smoke/full contrasts, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary pairwise differences are exploratory. No new external held-out test was created from evaluated groups.
+The 36-pair supplementary file contains 58,752 raw same-seed/group differences among the nine stochastic systems, with no supplementary CI or p-value family. It is not used for confirmatory claims. RRF sensitivity, RRF pool controls, smoke/full contrasts, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary pairwise differences are exploratory. No new external held-out test was created from evaluated groups.
 """
 
 
-def _article_supplement(flow: dict, audit: dict, mechanism_text: str, reranker_text: str, latency_text: str, operational_text: str, statistics_text: str, repro: dict) -> str:
+def _article_supplement(flow: dict, audit: dict, technical_text: str, mechanism_text: str, controls_text: str, reranker_text: str, latency_text: str, operational_text: str, statistics_text: str, repro: dict) -> str:
     counts = flow["counts"]
     return f"""# Article-ready supplementary analysis
 
@@ -610,7 +687,11 @@ The final 1,047 qrels comprise 944 relevance-2 and 103 relevance-1 pairs, each w
 
 Точное число и квалификация экспертов, полный исторический pooling и официальные URL по каждому документу остаются в `AUTHOR_INPUT_REQUIRED.md`.
 
+{technical_text}
+
 {mechanism_text}
+
+{controls_text}
 
 {reranker_text}
 
@@ -637,6 +718,13 @@ def _reproducibility(repro: dict) -> str:
     prompts = repro["prompt_sha256"]
     prompt_rows = "\n".join(f"| {name} | `{digest}` |" for name, digest in prompts.items())
     config_rows = "\n".join(f"| {run_id} | `{digest}` |" for run_id, digest in repro["config_sha256"].items())
+    audit = repro["reranker_input_token_audit"]
+    audit_text = (
+        f"Pinned-tokenizer audit: {audit['documents_over_cap']}/{audit['documents']} chunks over the 8,192-token cap; "
+        f"{audit['queries_over_cap']}/{audit['queries']} representative queries over the 1,024-token cap. "
+        f"Observed maxima: {audit['document_max_tokens']} and {audit['query_max_tokens']} tokens. "
+        f"Common-reranker input truncation detected: {str(audit['input_truncation_detected']).lower()}. See `reranker_input_token_audit.json`."
+    )
     return f"""# Reproducibility
 
 ## Analysis identity and scope
@@ -688,7 +776,9 @@ Individual ADORE prompt hashes, source-code hashes, component runtime records an
 - MuGI-Hybrid/B1W RRF: `k={retrieval['rrf_k']}` primary, one-based `1/(k+rank)` contributions, canonical-ID ties, limit=60. Sensitivity grid 0/10/20/40/60/80/100 is exploratory only.
 - ADORE: max rounds={retrieval['adore']['max_rounds']}, pseudo-references={retrieval['adore']['k_pseudo_refs']}, alpha={retrieval['adore']['alpha_repeat']}, retrieval depth={retrieval['adore']['retrieval_depth']}, judge depth={retrieval['adore']['judge_depth']}, evidence scope={retrieval['adore']['evidence_scope']}, num_threads={retrieval['adore']['generation']['num_threads']}. Retry2 applies at most two additional attempts only for `finish_reason=length`; model/prompts/sampler/token limits are unchanged. Full stopping and generation parameters are in the JSON manifest.
 
-Jina dense encoding uses `task=retrieval`, query prompt `query`, index document prompt `document`, normalized embeddings and FAISS inner product. MuGI-Dense contextual inputs are separately encoded original-query/reference pairs; arithmetic context pooling and calibration follow the saved manifest. The common reranker receives the original group query and document texts in candidate input order, uses `top_n=len(documents)`, max context 32,768 and resolves equal scores by original input index.
+Jina dense encoding uses `task=retrieval`, query prompt `query`, index document prompt `document`, normalized embeddings and FAISS inner product. MuGI-Dense contextual inputs are separately encoded original-query/reference pairs; arithmetic context pooling and calibration follow the saved manifest. The common reranker receives the original group query and document texts in candidate input order, uses `top_n=len(documents)`, max context 32,768 and resolves equal scores by original input index. The pinned reranker internally caps the query at 1,024 tokens and each document at 8,192, forms one or more listwise blocks by token capacity (125-document heuristic never reached by a 60-ID list), combines block query embeddings by raw-score-derived weights and computes final cosine scores for all candidates. Stored chunk text and candidate identity sets are unchanged; the cap is not a candidate-count cutoff.
+
+{audit_text}
 
 ## Seed schedules
 
@@ -764,7 +854,7 @@ The independent audit reconstructed every within-seed effect, averaged effects o
 
 The independent analysis unit is the query group. Seeds are repeated stochastic conditions, not additional independent query rows. B1W deterministic values are paired by group within each seed without adding independent observations.
 
-Confirmatory scope is restricted to the seven predefined comparisons, with `Final_Recall@60` primary. RRF sensitivity, smoke/full, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary 36-pair raw differences are exploratory. The supplementary aggregate has 58,752 unique rows and no supplementary p-values or CIs; it is not used to search for additional significant claims.
+Confirmatory scope is restricted to the seven predefined comparisons, with `Final_Recall@60` primary. RRF sensitivity, RRF pool controls, smoke/full, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary 36-pair raw differences are exploratory. The supplementary aggregate has 58,752 unique rows and no supplementary p-values or CIs; it is not used to search for additional significant claims.
 
 The synthetic reference test named in `statistical_audit.json` demonstrates that the implemented seed-averaging produces different inference from an incorrect seed-query pseudoreplication analysis on known data. Full numerical tolerances and source hashes are in `statistical_audit.json`.
 
@@ -801,14 +891,19 @@ def write_publication_files(root: Path, output: Path, source_manifest: dict) -> 
     repro = _provenance(root, output, source_manifest)
     (output / "dataset_construction.md").write_text(_dataset_markdown(flow, audit), encoding="utf-8")
     (output / "AUTHOR_INPUT_REQUIRED.md").write_text(_author_input(), encoding="utf-8")
+    technical_text = _technical_definitions_article()
     mechanism_text = _mechanism_article(mechanism, sensitivity)
-    reranker_text = _reranker_article(reranker)
+    controls_text = _rrf_controls_article(_read_json(output / "rrf_pool_controls.json"))
+    reranker_text = _reranker_article(
+        reranker,
+        _read_json(output / "reranker_input_token_audit.json"),
+    )
     deduplicated_report = _read_json(output / DEDUPLICATED_REPORT_NAME)
     latency_text = _latency_article(deduplicated_report)
     operational_text = _operational_article(deduplicated_report)
     statistics_text = _statistics_article(stats, paired)
     (output / "article_supplement.md").write_text(
-        _article_supplement(flow, audit, mechanism_text, reranker_text, latency_text, operational_text, statistics_text, repro),
+        _article_supplement(flow, audit, technical_text, mechanism_text, controls_text, reranker_text, latency_text, operational_text, statistics_text, repro),
         encoding="utf-8",
     )
     (output / "REPRODUCIBILITY.md").write_text(_reproducibility(repro), encoding="utf-8")

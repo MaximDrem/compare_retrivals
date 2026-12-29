@@ -16,6 +16,13 @@ The final 1,047 qrels comprise 944 relevance-2 and 103 relevance-1 pairs, each w
 
 Точное число и квалификация экспертов, полный исторический pooling и официальные URL по каждому документу остаются в `AUTHOR_INPUT_REQUIRED.md`.
 
+### Retrieval-system definitions
+
+**B1W** is the deterministic hybrid of the original-query BM25 and Dense-Jina rankings, each returning up to 60 IDs. For an ID at one-based rank `r_b` in BM25 and `r_d` in Dense, its RRF score is `1/(60+r_b)` when present in that branch plus `1/(60+r_d)` when present in the other. Missing IDs contribute nothing. Scores are sorted descending with canonical chunk-ID tie-breaking and truncated to 60 IDs, after which the same common reranker is applied. B1W makes no LLM calls and is evaluated once, not replicated as three independent seed runs.
+
+**KEQE** is the knowledge-generation stage of **CSQE**, not a separately registered retrieval system. For each original query, the LLM first produces two coherent answer-like knowledge fragments without retrieved documents or qrels. Independently, the corpus-extraction stage receives the initial BM25 top-10 documents, each truncated to 128 Russian-spaCy tokens and at most 1,280 characters, and extracts verbatim key sentences from documents judged relevant by the LLM. The KEQE calls use the base seed and the corpus-extraction calls use base seed + 1. The final BM25 query contains the original query twice, the KEQE generations and the extracted sentences; it is lowercased before the final search. CSQE-Dense reuses those same accepted generations and expansions rather than generating new ones.
+
+
 ### MuGI-Hybrid-RRF mechanism
 
 Hybrid uses the two saved same-run/same-seed pre-reranker rankings: MuGI@60 and native MuGI-Dense-Jina@60. For each ID, the existing implementation sums `1/(k + one_based_rank)` over the branches, applies deterministic canonical-ID tie-breaking and truncates to 60 IDs. No generation, BM25/Dense search or internal reranker is added by fusion. All 544 saved Hybrid candidate rankings at every seed were reproduced exactly with `k=60`.
@@ -50,6 +57,18 @@ The grid `k = 0, 10, 20, 40, 60, 80, 100` was fixed before computation. Each cel
 This grid is exploratory. It was not used to select a configuration, and no significance claim is made across k. **k=60 remains the primary configuration.** The primary k=60 rows exactly match the saved Hybrid candidate rankings and article-ready metrics.
 
 
+### RRF candidate-pool controls
+
+Both controls use the same saved same-seed MuGI and MuGI-Dense candidate rankings and a maximum of 60 unique IDs. `Top30+Top30` takes the first 30 IDs per branch, MuGI first for deterministic ordering, and does not fill the tail beyond depth 30. Round-robin alternates MuGI then Dense by rank, skips duplicates and stops at 60. No control was selected by metrics and no common reranker was executed.
+
+| Control | Mean candidate size | Control R@60 | Hybrid R@60 | Hybrid−control, p.p. | W/T/L over 544 seed-averaged groups |
+|---|---:|---:|---:|---:|---:|
+| Top30 MuGI + Top30 Dense | 48.80 | 0.8887 | 0.9027 | 1.3960 | 38/505/1 |
+| Round-robin, MuGI first | 60.00 | 0.8982 | 0.9027 | 0.4463 | 15/524/5 |
+
+Hybrid retains its primary `k=60` configuration. The comparison distinguishes RRF's score-based 60-ID selection from simply taking the union of two branch heads or alternating branches. W/T/L is computed from effects averaged over seeds within each query group. These are post-hoc exploratory diagnostics without new p-values or confirmatory multiplicity claims. They support a mechanism interpretation of the observed Hybrid gain, but do not exclude every possible pool-size effect or turn the controls into new registered systems. Per-seed metrics, all four quality metrics, candidate-set overlap and per-query effects are in `rrf_pool_controls.json` and `rrf_pool_controls_per_query.jsonl`.
+
+
 ### Common-reranker before/after analysis
 
 Pre metrics are computed from saved `candidate_chunk_ids`; post metrics are recomputed from saved `final_chunks` and checked against the saved per-query and full-report values. Stochastic cells and transition counts are means over seeds 0/1/2; deterministic systems are evaluated once. `Hit gain/loss` counts groups with a 0→1 or 1→0 Hit@10 transition. `Any-relevant enter/leave` counts groups where at least one relevant ID crosses the top-10 boundary; both can occur in one group.
@@ -73,6 +92,14 @@ Pre metrics are computed from saved `candidate_chunk_ids`; post metrics are reco
 For every system/group/seed, the final ranking is a permutation of the unchanged candidate set and pre/post Recall@60 are identical. Therefore the reranker changes early ordering, not the candidate coverage measured at 60. These pre/post contrasts are exploratory and are not new reranker executions or independent experiments.
 
 Code inspection confirms that the runner passes `group.query` (the original representative question), not an expanded retrieval query, to the common reranker. Documents are constructed in candidate input order; `top_n=len(documents)`; the reranker context setting is 32,768 tokens; scores are sorted by descending score then original input index; all returned candidate indices must form a complete valid permutation. The candidate set is unchanged and final output is the shared 60-ID cutoff.
+
+#### How the 60 candidates fit into 32,768 tokens
+
+The wrapper sets the pinned model tokenizer's `model_max_length` to 32,768 before inference. In the pinned Jina implementation, the query is internally truncated to at most 1,024 tokens and each candidate text to at most 8,192 tokens; this model-side truncation does not alter the stored chunks. The 60 candidates are then processed in input order using a block-size heuristic of 125 documents, so the count heuristic alone never splits a 60-ID list. A block is flushed earlier when the remaining token capacity after adding the current document is at most 8,192. Consequently, a query uses one block when its list fits and multiple listwise blocks when it does not; the candidate set is not shortened to force one block.
+
+Each block performs a forward pass and yields document embeddings plus a query embedding. If multiple blocks are required, their query embeddings are combined by a weighted average, with each block weighted by `max((1+s)/2)` over that block's raw scores. Final scores are cosine similarities between the combined query embedding and every document embedding. The runner still requires all 60 original input indices and resolves equal final scores by original candidate index. Thus 32,768 is a model-tokenizer cap that controls listwise blocking, not permission to drop candidates or an assertion that every 60-chunk list was processed in a single forward pass.
+
+An offline audit with the exact pinned tokenizer measured every one of 5359 chunks and all 544 representative queries. Maximum lengths were 3060 tokens per chunk and 85 tokens per query, respectively below the 8,192/1,024 caps. **No query or chunk was truncated by the common reranker and no reranker input text was lost in the evaluated data.** Full values are in `reranker_input_token_audit.json`.
 
 
 ### Deduplicated per-query latency on 544 groups
@@ -119,9 +146,23 @@ LLM counts are recomputed from each original run's `llm_calls.jsonl`, grouped by
 Other columns are saved retriever-trace counters; ADORE `bm25_calls` is mapped to `bm25_search_calls`. Missing counters remain zero under the original efficiency schema and are not reconstructed. Per-seed and aggregate retry counts, technical failure rates, and candidate/accepted/final output-size distributions are retained in `deduplicated544_metrics_latency.json`. Primary accepted runs have zero technical failures; strict-ADORE failures remain confined to sensitivity analysis.
 
 
+### nDCG@10 formula and relevance levels
+
+For a ranking of length `L`, let `g_r` be the qrel grade of the chunk at one-based rank `r`, with `g_r=0` for a chunk absent from positive qrels. The implementation computes:
+
+```text
+DCG@10  = sum over r=1..min(10,L) of (2**g_r - 1) / log2(r+1)
+IDCG@10 = DCG@10 of all positive qrel grades sorted descending and truncated to 10
+nDCG@10 = DCG@10 / IDCG@10
+```
+
+Both stored relevance levels are positive: relevance 1 contributes gain `2**1-1 = 1`, while relevance 2 contributes gain `2**2-1 = 3`; grades are not converted to a linear 0/1 binary scale. Unjudged chunks contribute zero. IDCG is computed from all positive qrels of the group, not merely from retrieved chunks. All 544 scored groups have positive qrels, so the ideal denominator is nonzero. These are per-group scores macro-averaged within each run before any seed aggregation; the numerical grade definitions are independent of the unresolved natural-language annotation rubric.
+
 ### Independent statistical audit
 
 Effects are first formed within each seed and query group, then averaged across seeds within each group. Only the 544 query groups are resampled or sign-flipped; three stochastic seeds do not create 1,632 independent rows. The saved primary analysis uses 10,000 paired query-group bootstrap resamples for a percentile 95% CI and 10,000 two-sided sign-flip permutations with the plus-one Monte Carlo correction. Raw permutation p-values and Holm-adjusted p-values are retained. Holm is applied to seven predefined comparisons separately for each metric.
+
+The confirmatory Holm family consists **exactly of the seven A−B rows in the table below**: Query2doc-Dense−Query2doc, MuGI-Dense−MuGI, CSQE-Dense−CSQE, MuGI-Hybrid−MuGI-Dense, MuGI-Hybrid−B1W, MuGI-Dense−B1W and ADORE-retry2−B1W. For each metric independently (`Final_Recall@60`, `Recall@10`, `nDCG@10`, `Hit@10`), raw permutation p-values are sorted as `p_(1) ≤ ... ≤ p_(7)` and adjusted using the step-down sequence `adjusted p_(i) = min(1, max over j≤i of (7-j+1) * p_(j))`. The 28 metric-comparison cells are therefore not pooled into one Holm family. RRF sensitivity/pool controls, smoke/full, pre/post-reranker analysis, operational counts, strict one-seed ADORE sensitivity and the supplementary 36-pair aggregate are outside these confirmatory families.
 
 | Confirmatory comparison A−B | Δ Recall@60, p.p. | 95% percentile CI, p.p. | Raw permutation p | Holm p |
 |---|---:|---:|---:|---:|
@@ -137,12 +178,12 @@ Independent code recomputation matched saved effects, bootstrap intervals, raw p
 
 The original exploratory `smoke_full_comparison.json` retains its 548-group execution scope. The separate `deduplicated544_metrics_latency.json` report provides the final 544-group values directly from the original runs; the two scopes are not mixed or treated as separate retrieval experiments.
 
-The 36-pair supplementary file contains 58,752 raw same-seed/group differences among the nine stochastic systems, with no supplementary CI or p-value family. It is not used for confirmatory claims. RRF sensitivity, smoke/full contrasts, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary pairwise differences are exploratory. No new external held-out test was created from evaluated groups.
+The 36-pair supplementary file contains 58,752 raw same-seed/group differences among the nine stochastic systems, with no supplementary CI or p-value family. It is not used for confirmatory claims. RRF sensitivity, RRF pool controls, smoke/full contrasts, pre/post-reranker analysis, strict one-seed ADORE sensitivity and supplementary pairwise differences are exploratory. No new external held-out test was created from evaluated groups.
 
 
 ## Reproducibility and limitations
 
-`REPRODUCIBILITY.md` records the analysis git commit (`94508cf0908a23e1d894259eb71fc848e7f1994a`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
+`REPRODUCIBILITY.md` records the analysis git commit (`1cbd1069a485a6d2a3087c970fe0910cdcb88914`), model and prompt fingerprints, GGUF size/SHA-256, llama.cpp build/runtime, retrieval parameters, Jina settings, seed schedules and commands. `source_artifact_manifest.json` binds every accepted original full run and the single deduplicated report by hashes. `raw_artifact_manifest.json` identifies large local raw artifacts without publishing raw responses. `SHA256SUMS` covers every other package file.
 
 The original full runs used 548 punctuation-sensitive groups. The single `deduplicated544_metrics_latency.json` report is computed directly from their saved representative predictions/traces, `llm_calls.jsonl` provenance and per-chunk maximum union qrels; no scoring run directories or new executions are created. Fixed seeds reproduce schedules but do not guarantee bitwise-identical llama.cpp generations. ADORE-retry2 seed0 is a disclosed post-hoc composite technical repair and must be read with its strict sensitivity result.
 

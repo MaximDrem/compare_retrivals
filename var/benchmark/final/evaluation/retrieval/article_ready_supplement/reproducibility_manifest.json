@@ -1,6 +1,27 @@
 {
   "schema_version": 1,
-  "git_commit_at_supplement_analysis": "94508cf0908a23e1d894259eb71fc848e7f1994a",
+  "git_commit_at_supplement_analysis": "1cbd1069a485a6d2a3087c970fe0910cdcb88914",
+  "reranker_input_token_audit": {
+    "schema_version": 1,
+    "audit_type": "offline tokenization of every original chunk and every representative query; no model inference",
+    "model": "jinaai/jina-reranker-v3.5",
+    "revision": "e8a93f33f0b22108f8c2364f8484ce3422552fbc",
+    "tokenizer_settings_match_pinned_reranker": "add_special_tokens default and truncation=False for measurement; pinned caps are checked separately",
+    "documents": 5359,
+    "document_token_cap": 8192,
+    "documents_over_cap": 0,
+    "document_max_tokens": 3060,
+    "document_tokens_lost_to_cap": 0,
+    "document_excess": [],
+    "queries": 544,
+    "query_token_cap": 1024,
+    "queries_over_cap": 0,
+    "query_max_tokens": 85,
+    "query_tokens_lost_to_cap": 0,
+    "query_excess": [],
+    "input_truncation_detected": false,
+    "model_inference_executed": false
+  },
   "historical_python": "3.12.13",
   "historical_full_run_git": {
     "raw__full_primary_np3_mtp2_deterministic": {

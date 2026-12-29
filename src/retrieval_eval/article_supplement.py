@@ -38,6 +38,7 @@ from retrieval_eval.systems import reciprocal_rank_fusion
 SEEDS = (0, 1, 2)
 RRF_GRID = (0, 10, 20, 40, 60, 80, 100)
 PRIMARY_RRF_K = 60
+RRF_POOL_CONTROLS = ("top30_plus_top30", "round_robin_mugi_first")
 GROUP_COUNT = 548
 DEDUPLICATED_GROUP_COUNT = 544
 DETERMINISTIC_SYSTEMS = ("BM25", "BM25+RM3", "Dense-Jina", "B1W")
@@ -817,6 +818,113 @@ def write_dataset_assets(root: Path, output: Path, relevance: dict, metadata: di
     return {"question_group_flow": question_flow, "chunk_qrels_audit": chunk_audit}
 
 
+def audit_reranker_input_tokens(
+    root: Path,
+    output: Path,
+    relevance: dict,
+    group_metadata: dict,
+) -> dict:
+    from transformers import AutoTokenizer
+
+    config, _ = load_config(root / "configs/retrieval_eval.yaml")
+    tokenizer = AutoTokenizer.from_pretrained(
+        config.reranker_model,
+        revision=config.reranker_revision,
+        trust_remote_code=True,
+        local_files_only=True,
+    )
+    store = ChunkDatabase.load(root / "var/data/chunks.pkl")
+    document_cap = 8192
+    query_cap = 1024
+
+    def lengths(texts: Sequence[str]) -> list[int]:
+        result = []
+        for start in range(0, len(texts), 64):
+            encoded = tokenizer(list(texts[start:start + 64]), truncation=False)
+            result.extend(len(ids) for ids in encoded["input_ids"])
+        return result
+
+    document_lengths = lengths([chunk.text for chunk in store.chunks])
+    query_items = [
+        (group_id, group_metadata["group_rows"][group_id][0]["query"])
+        for group_id in sorted(relevance)
+    ]
+    query_lengths = lengths([query for _, query in query_items])
+    document_excess = [
+        {
+            "chunk_id": chunk.id,
+            "tokens": length,
+            "excess_tokens": length - document_cap,
+        }
+        for chunk, length in zip(store.chunks, document_lengths)
+        if length > document_cap
+    ]
+    query_excess = [
+        {
+            "group_id": group_id,
+            "query": query,
+            "tokens": length,
+            "excess_tokens": length - query_cap,
+        }
+        for (group_id, query), length in zip(query_items, query_lengths)
+        if length > query_cap
+    ]
+    result = {
+        "schema_version": 1,
+        "audit_type": "offline tokenization of every original chunk and every representative query; no model inference",
+        "model": config.reranker_model,
+        "revision": config.reranker_revision,
+        "tokenizer_settings_match_pinned_reranker": "add_special_tokens default and truncation=False for measurement; pinned caps are checked separately",
+        "documents": len(document_lengths),
+        "document_token_cap": document_cap,
+        "documents_over_cap": len(document_excess),
+        "document_max_tokens": max(document_lengths),
+        "document_tokens_lost_to_cap": sum(row["excess_tokens"] for row in document_excess),
+        "document_excess": document_excess,
+        "queries": len(query_lengths),
+        "query_token_cap": query_cap,
+        "queries_over_cap": len(query_excess),
+        "query_max_tokens": max(query_lengths),
+        "query_tokens_lost_to_cap": sum(row["excess_tokens"] for row in query_excess),
+        "query_excess": query_excess,
+        "input_truncation_detected": bool(document_excess or query_excess),
+        "model_inference_executed": False,
+    }
+    write_json(output / "reranker_input_token_audit.json", result)
+    return result
+
+
+def top30_plus_top30(mugi_ids: Sequence[str], dense_ids: Sequence[str]) -> list[str]:
+    result = []
+    seen = set()
+    for chunk_id in (*mugi_ids[:30], *dense_ids[:30]):
+        if chunk_id not in seen:
+            seen.add(chunk_id)
+            result.append(chunk_id)
+    return result
+
+
+def round_robin_mugi_first(
+    mugi_ids: Sequence[str],
+    dense_ids: Sequence[str],
+    limit: int = 60,
+) -> list[str]:
+    result = []
+    seen = set()
+    for rank_index in range(max(len(mugi_ids), len(dense_ids))):
+        for ranking in (mugi_ids, dense_ids):
+            if rank_index >= len(ranking):
+                continue
+            chunk_id = ranking[rank_index]
+            if chunk_id in seen:
+                continue
+            seen.add(chunk_id)
+            result.append(chunk_id)
+            if len(result) == limit:
+                return result
+    return result
+
+
 def score_pre_post(candidate_ids: Sequence[str], final_ids: Sequence[str], relevance: Mapping[str, int]) -> dict:
     if len(candidate_ids) != len(set(candidate_ids)) or len(final_ids) != len(set(final_ids)):
         raise RerankerInvariantError("Candidate/final rankings contain duplicate IDs")
@@ -930,6 +1038,95 @@ def _across_seed_mechanism(seed_summaries: dict) -> dict:
     return result
 
 
+def _summarize_rrf_pool_controls(rows: Sequence[dict]) -> dict:
+    result = {}
+    for control in RRF_POOL_CONTROLS:
+        seed_summaries = {}
+        for seed in SEEDS:
+            selected = [row for row in rows if row["control"] == control and row["base_seed"] == seed]
+            if len(selected) != DEDUPLICATED_GROUP_COUNT:
+                raise RuntimeError(f"Incomplete pool control {control}/seed{seed}")
+            paired = {}
+            for metric in METRIC_NAMES:
+                deltas = [row["hybrid_metrics"][metric] - row["control_metrics"][metric] for row in selected]
+                paired[metric] = {
+                    "mean_delta": _mean(deltas),
+                    "query_wins": sum(delta > 0 for delta in deltas),
+                    "query_ties": sum(delta == 0 for delta in deltas),
+                    "query_losses": sum(delta < 0 for delta in deltas),
+                }
+            seed_summaries[str(seed)] = {
+                "query_groups": len(selected),
+                "control_metrics": {
+                    metric: _mean(row["control_metrics"][metric] for row in selected)
+                    for metric in METRIC_NAMES
+                },
+                "hybrid_metrics": {
+                    metric: _mean(row["hybrid_metrics"][metric] for row in selected)
+                    for metric in METRIC_NAMES
+                },
+                "candidate_size": _distribution(row["candidate_size"] for row in selected),
+                "hybrid_candidate_size": _distribution(row["hybrid_candidate_size"] for row in selected),
+                "hybrid_minus_control": paired,
+            }
+        query_effects = {}
+        control_rows = [row for row in rows if row["control"] == control]
+        by_group_seed = {
+            (row["group_id"], row["base_seed"]): row for row in control_rows
+        }
+        groups = sorted({row["group_id"] for row in control_rows})
+        for metric in METRIC_NAMES:
+            deltas = [
+                _mean(
+                    by_group_seed[group_id, seed]["hybrid_metrics"][metric]
+                    - by_group_seed[group_id, seed]["control_metrics"][metric]
+                    for seed in SEEDS
+                )
+                for group_id in groups
+            ]
+            query_effects[metric] = {
+                "mean_delta_seed_averaged_groups": _mean(deltas),
+                "query_wins": sum(delta > 0 for delta in deltas),
+                "query_ties": sum(delta == 0 for delta in deltas),
+                "query_losses": sum(delta < 0 for delta in deltas),
+            }
+        result[control] = {
+            "seeds": seed_summaries,
+            "across_seeds": {
+                "control_metrics": {
+                    metric: _mean_min_max(
+                        summary["control_metrics"][metric] for summary in seed_summaries.values()
+                    )
+                    for metric in METRIC_NAMES
+                },
+                "hybrid_metrics": {
+                    metric: _mean_min_max(
+                        summary["hybrid_metrics"][metric] for summary in seed_summaries.values()
+                    )
+                    for metric in METRIC_NAMES
+                },
+                "candidate_size": _mean_min_max(
+                    summary["candidate_size"]["mean"] for summary in seed_summaries.values()
+                ),
+                "candidate_size_min_of_seed_minima": min(
+                    summary["candidate_size"]["min"] for summary in seed_summaries.values()
+                ),
+                "candidate_size_max_of_seed_maxima": max(
+                    summary["candidate_size"]["max"] for summary in seed_summaries.values()
+                ),
+                "hybrid_minus_control": query_effects,
+                "seed_macro_deltas": {
+                    metric: _mean_min_max(
+                        summary["hybrid_minus_control"][metric]["mean_delta"]
+                        for summary in seed_summaries.values()
+                    )
+                    for metric in METRIC_NAMES
+                },
+            },
+        }
+    return result
+
+
 def analyze_runs(
     root: Path,
     output: Path,
@@ -944,6 +1141,7 @@ def analyze_runs(
     mechanism_seed_summaries = {}
     sensitivity_rows = []
     sensitivity = {str(k): {"seeds": {}} for k in RRF_GRID}
+    control_rows = []
     lineage_checks = {}
     if len(report.get("groups", ())) != DEDUPLICATED_GROUP_COUNT:
         raise RuntimeError("Deduplicated report does not contain 544 groups")
@@ -1099,6 +1297,27 @@ def analyze_runs(
                             "same_candidate_set_as_primary_k60": set(fused) == hybrid_set,
                         }
                     )
+                hybrid_metrics = score_ranking(hybrid_ids, relevance[group_id])
+                for control, control_ids in (
+                    ("top30_plus_top30", top30_plus_top30(bm25_ids, dense_ids)),
+                    ("round_robin_mugi_first", round_robin_mugi_first(bm25_ids, dense_ids)),
+                ):
+                    if len(control_ids) > 60 or len(control_ids) != len(set(control_ids)):
+                        raise RuntimeError(f"Invalid pool control at {control}/{group_id}")
+                    control_set = set(control_ids)
+                    control_rows.append(
+                        {
+                            "control": control,
+                            "base_seed": pair.seed,
+                            "group_id": group_id,
+                            "candidate_size": len(control_ids),
+                            "hybrid_candidate_size": len(hybrid_ids),
+                            "same_candidate_set_as_hybrid": control_set == hybrid_set,
+                            "candidate_jaccard_with_hybrid": len(control_set & hybrid_set) / len(control_set | hybrid_set),
+                            "control_metrics": score_ranking(control_ids, relevance[group_id]),
+                            "hybrid_metrics": hybrid_metrics,
+                        }
+                    )
             mechanism_seed_summaries[str(pair.seed)] = _mechanism_summary(seed_mechanism_rows, candidate_unions)
         del raw_predictions, raw_traces, raw_per_query
     for k in RRF_GRID:
@@ -1193,7 +1412,32 @@ def analyze_runs(
     }
     write_json(output / "rrf_sensitivity.json", sensitivity_output)
     write_jsonl(output / "rrf_sensitivity_per_query.jsonl", sensitivity_rows)
-    return {"reranker": reranker_output, "mechanism": mechanism_output, "sensitivity": sensitivity_output}
+    controls_output = {
+        "schema_version": 1,
+        "analysis_type": "post-hoc exploratory offline controls for candidate-pool expansion; not new registered retrieval systems",
+        "query_groups_per_seed": DEDUPLICATED_GROUP_COUNT,
+        "stochastic_seeds": list(SEEDS),
+        "primary_rrf_k_remains": PRIMARY_RRF_K,
+        "algorithms_fixed_before_computation": {
+            "top30_plus_top30": "MuGI[:30] followed by Dense[:30] IDs not already present; no tail filling beyond depth 30; maximum 60 unique IDs",
+            "round_robin_mugi_first": "alternate MuGI then Dense by zero-based rank, skip already-seen IDs, stop at 60 unique IDs; no branch reversal selected by metrics",
+        },
+        "common_reranker_executed": False,
+        "new_llm_or_retrieval_calls": 0,
+        "metrics_scope": "pre-reranker candidate rankings on the same 544 groups and same seeds; common reranking preserves Recall@60 candidate coverage",
+        "paired_effects": "Hybrid minus control within seed, then averaged across seeds within query group; W/T/L use 544 seed-averaged group effects",
+        "significance": "descriptive exploratory effects only; no permutation p-values or confirmatory multiplicity claims",
+        "controls": _summarize_rrf_pool_controls(control_rows),
+        "per_query_file": "rrf_pool_controls_per_query.jsonl",
+    }
+    write_json(output / "rrf_pool_controls.json", controls_output)
+    write_jsonl(output / "rrf_pool_controls_per_query.jsonl", control_rows)
+    return {
+        "reranker": reranker_output,
+        "mechanism": mechanism_output,
+        "sensitivity": sensitivity_output,
+        "pool_controls": controls_output,
+    }
 
 
 def _independent_holm(raw: Mapping[str, float]) -> dict[str, float]:
@@ -1483,6 +1727,7 @@ def audit_statistics(root: Path, output: Path, report: dict) -> dict:
         },
         "exploratory": [
             "RRF k sensitivity grid",
+            "RRF top30+top30 and round-robin pool controls",
             "smoke/full contrasts",
             "pre/post-reranker analysis",
             "strict ADORE seed0 sensitivity outside the primary seven-comparison Holm family",
@@ -1565,6 +1810,7 @@ def build_article_supplement(root: Path, output: Path, deduplicated_report: Path
     pairs, source_manifest = discover_run_lineage(root, output, report, packaged_report)
     relevance, group_metadata = build_deduplicated_relevance(root)
     write_dataset_assets(root, output, relevance, group_metadata)
+    audit_reranker_input_tokens(root, output, relevance, group_metadata)
     analyze_runs(root, output, pairs, relevance, group_metadata, report)
     write_primary_statistics(output, report)
     write_strict_adore_sensitivity(root, output, report)
